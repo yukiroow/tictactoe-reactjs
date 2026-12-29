@@ -1,0 +1,106 @@
+.screen-panel {
+    box-sizing: border-box;
+    border: 2px solid transparent;
+    transition:
+        width 350ms ease,
+        height 350ms ease,
+        min-width 350ms ease,
+        padding 350ms ease,
+        background-color 200ms ease,
+        color 200ms ease;
+}
+
+:root[data-theme="light"] .screen-panel {
+    border-color: var(--color-text);
+    box-shadow: 1rem 1rem 0 var(--color-grid);
+}
+
+.screen-panel-title {
+    width: 90vw;
+    min-width: 30rem;
+    height: 50vh;
+    min-height: 30rem;
+}
+
+.screen-panel-menu {
+    width: 30vw;
+    min-width: 35rem;
+    height: min(78dvh, 52rem);
+}
+
+.title-logo {
+    aspect-ratio: 32 / 15;
+    background-color: var(--color-text);
+    mask: url("/brand/title-logo.svg") no-repeat center / contain;
+}
+
+.title-marquee {
+    position: absolute;
+    inset-block: 0;
+    display: flex;
+    width: 2.5rem;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--color-text);
+    opacity: 0.3;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.title-marquee-left {
+    left: 0;
+}
+
+.title-marquee-right {
+    right: 0;
+}
+
+.title-marquee span {
+    display: block;
+    writing-mode: vertical-rl;
+    font-size: clamp(1rem, 3dvh, 2rem);
+    line-height: 1;
+    padding-bottom: 0.5rem;
+    animation: title-marquee 12s linear infinite;
+}
+
+.title-marquee-right span {
+    animation-direction: reverse;
+}
+
+@media (max-width: 768px) {
+    .screen-panel-title {
+        width: 94vw;
+        min-width: 0;
+        height: 60vh;
+    }
+
+    .screen-panel-menu {
+        width: 92vw;
+        min-width: 0;
+        height: 92dvh;
+        padding: 2rem 1.5rem;
+    }
+}
+
+@keyframes title-marquee {
+    to {
+        transform: translate3d(0, -50%, 0);
+    }
+}
+
+@media (max-width: 480px) {
+    .screen-panel-title {
+        height: 55vh;
+    }
+
+    .screen-panel-menu {
+        width: 94vw;
+        height: 94dvh;
+        padding: 1.5rem 1.2rem;
+    }
+
+    .title-marquee {
+        width: 2rem;
+    }
+}
