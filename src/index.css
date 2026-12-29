@@ -1,1 +1,77 @@
 @import "tailwindcss";
+
+@font-face {
+    font-family: "Give You Glory";
+    src: url("/font/Give_You_Glory/GiveYouGlory-Regular.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "IM Fell English";
+    src: url("/font/IM_Fell_English/IMFellEnglish-Regular.woff2")
+        format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "IM Fell English";
+    src: url("/font/IM_Fell_English/IMFellEnglish-Italic.woff2") format("woff2");
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@theme {
+    --font-display: "Give You Glory", cursive;
+    --font-body: "IM Fell English", Georgia, serif;
+}
+
+:root {
+    font-size: 62.5%;
+    color-scheme: light;
+    --color-bg: #f5f5f5;
+    --color-panel: #fbfbfb;
+    --color-grid: #cbcbcb;
+    --color-text: #252525;
+    --color-move-win: #f00;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-bg: #121212;
+    --color-panel: #252525;
+    --color-grid: #303030;
+    --color-text: #f5f5f5;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-width: 320px;
+    min-height: 100dvh;
+    margin: 0;
+    overflow-x: hidden;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    transition:
+        background-color 200ms ease,
+        color 200ms ease;
+}
+
+button {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:focus-visible {
+    outline-color: var(--color-text);
+    outline-offset: 3px;
+}

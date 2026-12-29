@@ -1,0 +1,155 @@
+.ambient-background {
+    background-color: var(--color-bg);
+    background-image:
+        linear-gradient(var(--color-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+    transition:
+        background-color 200ms ease,
+        background-size 600ms ease-in-out;
+}
+
+.ambient-grid-start {
+    background-size: 2rem 2rem;
+    animation: ambient-grid-start 2s linear infinite;
+}
+
+.ambient-grid-menu {
+    background-size: 6rem 6rem;
+    animation: ambient-grid-menu 2s linear infinite;
+}
+
+.theme-icon {
+    width: 100%;
+    height: 100%;
+    background-color: var(--color-text);
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+}
+
+.theme-icon-sun {
+    mask-image: url("/game/sun-icon.svg");
+}
+
+.theme-icon-moon {
+    mask-image: url("/game/moon-icon.svg");
+}
+
+.toast-icon {
+    background-color: var(--color-text);
+    mask: url("/game/toast-icon.svg") no-repeat center / contain;
+}
+
+.spinner-ring {
+    animation: spinner-spin 800ms linear infinite;
+}
+
+.toast-enter {
+    animation: toast-slide-in 350ms cubic-bezier(0.21, 1.02, 0.73, 1) both;
+}
+
+.toast-exit {
+    animation: toast-slide-out 350ms cubic-bezier(0.21, 1.02, 0.73, 1) both;
+}
+
+.help-modal-enter {
+    animation: modal-slide-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.help-modal-exit {
+    animation: modal-slide-out 250ms ease-in both;
+}
+
+.modal-backdrop-enter {
+    animation: modal-fade-in 200ms ease-out both;
+}
+
+.modal-backdrop-exit {
+    animation: modal-fade-out 250ms ease-in both;
+}
+
+@keyframes spinner-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes ambient-grid-start {
+    from {
+        background-position: 0 0;
+    }
+    to {
+        background-position: 2rem 2rem;
+    }
+}
+
+@keyframes ambient-grid-menu {
+    from {
+        background-position: 0 0;
+    }
+    to {
+        background-position: 6rem 6rem;
+    }
+}
+
+@keyframes toast-slide-in {
+    from {
+        opacity: 0;
+        transform: translateX(-100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes toast-slide-out {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(-100%);
+    }
+}
+
+@keyframes modal-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(3rem);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes modal-slide-out {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(3rem);
+    }
+}
+
+@keyframes modal-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes modal-fade-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
