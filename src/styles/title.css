@@ -22,6 +22,11 @@
     min-height: 30rem;
 }
 
+.screen-panel-title:focus-visible {
+    outline: 2px solid var(--color-move-win);
+    outline-offset: 4px;
+}
+
 .screen-panel-menu {
     width: 30vw;
     min-width: 35rem;

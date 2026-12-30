@@ -577,6 +577,16 @@ function App() {
                 onClick={
                     screen === "title" ? () => setScreen("menu") : undefined
                 }
+                onKeyDown={
+                    screen === "title"
+                        ? (event) => {
+                              if (event.key === " ") {
+                                  event.preventDefault();
+                                  setScreen("menu");
+                              }
+                          }
+                        : undefined
+                }
                 role={screen === "title" ? "button" : undefined}
                 tabIndex={screen === "title" ? 0 : undefined}
             >
