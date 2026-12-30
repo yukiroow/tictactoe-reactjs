@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ClickableLobbyCode } from "./components/ClickableLobbyCode";
+import { FinalScoreModal } from "./components/FinalScoreModal";
+import { GameBoard } from "./components/GameBoard";
 import { LobbyCodeInput } from "./components/LobbyCodeInput";
 import { Modal } from "./components/Modal";
+import { Scoreboard } from "./components/Scoreboard";
 import { Spinner } from "./components/Spinner";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
 import { Toast } from "./components/Toast";
@@ -9,7 +12,7 @@ import { ApiError } from "./hooks/useApiRequest";
 import { useApi } from "./services/api";
 import type { LobbyConnection } from "./services/lobbySocket";
 import { connectToLobby } from "./services/lobbySocket";
-import type { LobbyEvent } from "./types/Game";
+import type { LobbyEvent, LobbySnapshot, MoveSymbol } from "./types/Game";
 import type { LobbySession } from "./types/Session";
 import type { Screen, Theme } from "./types/Screen";
 import { getSavedTheme } from "./util/themeUtil";
@@ -49,6 +52,116 @@ function getLobbyEventMessage(event: LobbyEvent): string | null {
     return null;
 }
 
+function updateSnapshotFromEvent(
+    snapshot: LobbySnapshot,
+    event: LobbyEvent,
+): LobbySnapshot {
+    if (event.type === "PLAYER_JOINED") {
+        if (snapshot.players.some((player) => player.playerid === event.playerid)) {
+            return snapshot;
+        }
+        return {
+            ...snapshot,
+            players: [
+                ...snapshot.players,
+                {
+                    playerid: event.playerid,
+                    role: event.role,
+                    slot: event.slot,
+                    ready: false,
+                    playagainvote: false,
+                    endgamevote: false,
+                    symbol: null,
+                },
+            ],
+        };
+    }
+
+    if (event.type === "PLAYER_READY") {
+        return {
+            ...snapshot,
+            players: snapshot.players.map((player) =>
+                player.playerid === event.playerid
+                    ? { ...player, ready: event.ready }
+                    : player,
+            ),
+        };
+    }
+
+    if (event.type === "ROUND_STARTED") {
+        return {
+            ...snapshot,
+            state: "PLAYING",
+            players: snapshot.players.map((player) => ({
+                ...player,
+                symbol:
+                    event.players.find((roundPlayer) =>
+                        roundPlayer.playerid === player.playerid,
+                    )?.symbol ?? null,
+            })),
+            roundid: event.roundid,
+            board: event.board,
+            turn: event.turn,
+            roundstate: "ACTIVE",
+            winner: null,
+            draw: false,
+        };
+    }
+
+    if (event.type === "MOVE_RECORDED") {
+        return {
+            ...snapshot,
+            state: event.roundstate === "COMPLETED" ? "ROUND_ENDED" : "PLAYING",
+            roundid: event.roundid,
+            board: event.board,
+            turn: event.turn,
+            roundstate: event.roundstate,
+        };
+    }
+
+    if (event.type === "ROUND_ENDED") {
+        return {
+            ...snapshot,
+            state: "ROUND_ENDED",
+            roundid: event.roundid,
+            board: event.board,
+            turn: null,
+            roundstate: "COMPLETED",
+            winner: event.winner,
+            draw: event.draw,
+        };
+    }
+
+    if (event.type === "PLAY_AGAIN_VOTE" || event.type === "END_GAME_VOTE") {
+        return {
+            ...snapshot,
+            players: snapshot.players.map((player) =>
+                player.playerid === event.playerid
+                    ? event.type === "PLAY_AGAIN_VOTE"
+                        ? { ...player, playagainvote: event.voted }
+                        : { ...player, endgamevote: event.voted }
+                    : player,
+            ),
+        };
+    }
+
+    return snapshot;
+}
+
+function getWinningLine(snapshot: LobbySnapshot): number[] {
+    if (!snapshot.board || !snapshot.winner) return [];
+
+    const lines = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6],
+    ];
+
+    return lines.find((line) =>
+        line.every((location) => snapshot.board?.[location] === snapshot.winner),
+    ) ?? [];
+}
+
 function App() {
     const api = useApi();
     const [screen, setScreen] = useState<Screen>("title");
@@ -58,11 +171,19 @@ function App() {
         Array(6).fill(""),
     );
     const [activeLobby, setActiveLobby] = useState<LobbySession | null>(null);
+    const [scores, setScores] = useState({ X: 0, O: 0 });
+    const [finalScores, setFinalScores] = useState<{
+        X: number;
+        O: number;
+    } | null>(null);
     const [isHelpOpen, setIsHelpOpen] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
     const [pendingMessage, setPendingMessage] = useState<string | null>(null);
+    const [isMovePending, setIsMovePending] = useState(false);
     const connectionRef = useRef<LobbyConnection | null>(null);
     const closingLobbyRef = useRef<string | null>(null);
+    const countedRoundsRef = useRef(new Set<string>());
+    const scoresRef = useRef({ X: 0, O: 0 });
 
     useEffect(() => {
         document.documentElement.dataset.theme = theme;
@@ -97,6 +218,9 @@ function App() {
 
     const handleLobbyEvent = (event: LobbyEvent) => {
         const message = getLobbyEventMessage(event);
+        if (event.type === "ROUND_ENDED") {
+            recordRoundResult(event.roundid, event.winner, event.draw);
+        }
         if (
             event.type === "LOBBY_CLOSED" &&
             closingLobbyRef.current !== event.lobbycode
@@ -108,10 +232,145 @@ function App() {
                 return current;
             return {
                 ...current,
+                snapshot: updateSnapshotFromEvent(current.snapshot, event),
                 lastEvent: message ?? current.lastEvent,
                 isClosed: event.type === "LOBBY_CLOSED" || current.isClosed,
             };
         });
+    };
+
+    const recordRoundResult = (
+        roundId: string | null,
+        winner: MoveSymbol | null,
+        draw: boolean | null,
+    ) => {
+        if (!roundId || !winner || draw || countedRoundsRef.current.has(roundId)) {
+            return;
+        }
+        countedRoundsRef.current.add(roundId);
+        const nextScores = {
+            ...scoresRef.current,
+            [winner]: scoresRef.current[winner] + 1,
+        };
+        scoresRef.current = nextScores;
+        setScores(nextScores);
+    };
+
+    const applySnapshot = (lobbyCode: string, snapshot: LobbySnapshot) => {
+        if (snapshot.roundstate === "COMPLETED") {
+            recordRoundResult(snapshot.roundid, snapshot.winner, snapshot.draw);
+        }
+        setActiveLobby((current) =>
+            current?.lobbyCode === lobbyCode
+                ? { ...current, snapshot }
+                : current,
+        );
+    };
+
+    const performSnapshotAction = async (
+        message: string,
+        action: () => Promise<LobbySnapshot>,
+    ) => {
+        if (!activeLobby || pendingMessage) return;
+        const lobbyCode = activeLobby.lobbyCode;
+        setPendingMessage(message);
+        try {
+            applySnapshot(lobbyCode, await action());
+        } catch (error) {
+            setToast(
+                error instanceof Error
+                    ? error.message
+                    : "The game action failed. Please try again.",
+            );
+        } finally {
+            setPendingMessage(null);
+        }
+    };
+
+    const readyToPlay = () => {
+        if (!activeLobby) return;
+        void performSnapshotAction("Getting ready...", () =>
+            api.readyLobby(activeLobby.lobbyCode, activeLobby.playerid),
+        );
+    };
+
+    const submitMove = async (location: number) => {
+        if (
+            !activeLobby?.snapshot.roundid ||
+            pendingMessage ||
+            isMovePending
+        ) {
+            return;
+        }
+
+        const { lobbyCode, playerid, snapshot } = activeLobby;
+        const roundId = snapshot.roundid;
+        if (!roundId) return;
+        setIsMovePending(true);
+        try {
+            applySnapshot(
+                lobbyCode,
+                await api.makeMove(
+                    lobbyCode,
+                    playerid,
+                    roundId,
+                    location,
+                ),
+            );
+        } catch (error) {
+            setToast(
+                error instanceof Error
+                    ? error.message
+                    : "Could not submit the move. Please try again.",
+            );
+        } finally {
+            setIsMovePending(false);
+        }
+    };
+
+    const votePlayAgain = () => {
+        if (!activeLobby) return;
+        void performSnapshotAction("Sending rematch vote...", () =>
+            api.votePlayAgain(activeLobby.lobbyCode, activeLobby.playerid),
+        );
+    };
+
+    const voteEndLobby = async () => {
+        if (!activeLobby || pendingMessage) return;
+
+        const { lobbyCode, playerid } = activeLobby;
+        closingLobbyRef.current = lobbyCode;
+        setPendingMessage("Sending end vote...");
+
+        try {
+            const snapshot = await api.voteEndLobby(lobbyCode, playerid);
+            applySnapshot(lobbyCode, snapshot);
+
+            try {
+                await api.leaveLobby(lobbyCode, playerid);
+            } catch (error) {
+                if (!(error instanceof ApiError) || error.status !== 404) {
+                    throw error;
+                }
+            }
+
+            await connectionRef.current?.disconnect();
+            connectionRef.current = null;
+            clearLobbySession();
+            setActiveLobby(null);
+            setScreen("menu");
+            setFinalScores(scoresRef.current);
+            setToast("The lobby has ended.");
+        } catch (error) {
+            closingLobbyRef.current = null;
+            setToast(
+                error instanceof Error
+                    ? error.message
+                    : "Could not end the lobby. Please try again.",
+            );
+        } finally {
+            setPendingMessage(null);
+        }
     };
 
     const closeLobbySession = async (lobbyCode: string) => {
@@ -131,6 +390,7 @@ function App() {
             current?.lobbyCode === lobbyCode ? null : current,
         );
         setScreen((current) => (current === "lobby" ? "menu" : current));
+        setFinalScores(scoresRef.current);
         setPendingMessage(null);
         setToast("The lobby has been closed.");
     };
@@ -198,8 +458,12 @@ function App() {
 
             connectionRef.current = newConnection;
             closingLobbyRef.current = null;
+            countedRoundsRef.current.clear();
+            scoresRef.current = { X: 0, O: 0 };
+            setScores({ X: 0, O: 0 });
             saveLobbySession(targetLobbyCode, playerid);
             setActiveLobby(session);
+            setFinalScores(null);
             setPlayerName(playerid);
             setScreen("lobby");
 
@@ -247,6 +511,7 @@ function App() {
             clearLobbySession();
             setActiveLobby(null);
             setScreen("menu");
+            setFinalScores(scoresRef.current);
             setToast("You left the lobby.");
         } catch (error) {
             if (!activeLobby.isClosed) {
@@ -272,10 +537,20 @@ function App() {
 
     const showMenu = screen === "menu";
     const showEntry = screen === "createLobby" || screen === "joinLobby";
+    const localPlayer = activeLobby?.snapshot.players.find(
+        (player) => player.playerid === activeLobby.playerid,
+    );
+    const currentTurnIsMine =
+        localPlayer?.role === "PLAYER" &&
+        localPlayer.symbol !== null &&
+        activeLobby?.snapshot.turn === localPlayer.symbol;
+    const winningLine = activeLobby
+        ? getWinningLine(activeLobby.snapshot)
+        : [];
 
     return (
         <main
-            className={`ambient-background ${screen === "title" ? "ambient-grid-start" : "ambient-grid-menu"} relative flex min-h-dvh items-center justify-center overflow-hidden px-3 py-12 text-[1.6rem]`}
+            className={`ambient-background ${screen === "title" ? "ambient-grid-start" : "ambient-grid-menu"} relative flex min-h-dvh items-center justify-center overflow-x-hidden px-3 py-12 text-[1.6rem]`}
         >
             <ThemeSwitcher
                 theme={theme}
@@ -380,6 +655,7 @@ function App() {
                                 : "Join Lobby"}
                         </h1>
                         <form
+                            autoComplete="off"
                             className="flex flex-col gap-6"
                             onSubmit={(event) =>
                                 submitEntry(
@@ -393,7 +669,7 @@ function App() {
                             <label className="flex flex-col gap-2 text-[1.8rem]">
                                 Player name
                                 <input
-                                    autoComplete="username"
+                                    autoComplete="off"
                                     className="w-full rounded-lg border border-dashed border-(--color-text) bg-transparent px-4 py-3 font-sans text-[1.8rem]"
                                     maxLength={64}
                                     onChange={(event) =>
@@ -434,7 +710,10 @@ function App() {
                 ) : activeLobby ? (
                     <>
                         <h1 className="text-center font-display text-4xl sm:text-5xl">
-                            {activeLobby.isClosed ? "Lobby Closed" : "Lobby"}
+                            {activeLobby.isClosed ||
+                            activeLobby.snapshot.state === "CLOSED"
+                                ? "Lobby Closed"
+                                : "Lobby"}
                         </h1>
                         <ClickableLobbyCode
                             code={activeLobby.lobbyCode}
@@ -450,27 +729,114 @@ function App() {
                                 You joined as{" "}
                                 {activeLobby.role === "SPECTATOR"
                                     ? "a spectator"
-                                    : (activeLobby.snapshot.players.find(
-                                          (player) =>
-                                              player.playerid ===
-                                              activeLobby.playerid,
-                                      )?.symbol ?? "a player")}
+                                    : (localPlayer?.symbol ?? "a player")}
                                 .
                             </p>
                             <p aria-live="polite">
-                                {activeLobby.isClosed
+                                {activeLobby.isClosed ||
+                                activeLobby.snapshot.state === "CLOSED"
                                     ? "The lobby has ended."
-                                    : activeLobby.snapshot.players.filter(
-                                            (player) =>
-                                                player.role === "PLAYER",
-                                        ).length < 2
-                                      ? (activeLobby.lastEvent ??
-                                        "Waiting for the other player.")
-                                      : "Both players are here. Ready-up will be available in the next phase."}
+                                    : activeLobby.snapshot.state === "PLAYING"
+                                      ? currentTurnIsMine
+                                          ? "Your turn."
+                                          : activeLobby.snapshot.turn
+                                            ? `${activeLobby.snapshot.turn}'s turn.`
+                                            : "Round complete."
+                                      : activeLobby.snapshot.state ===
+                                          "ROUND_ENDED"
+                                        ? activeLobby.snapshot.draw
+                                            ? "The round is a draw."
+                                            : `${activeLobby.snapshot.winner} wins this round.`
+                                        : localPlayer?.ready
+                                          ? "You are ready. Waiting for the other player."
+                                          : activeLobby.snapshot.players.filter(
+                                                (player) =>
+                                                    player.role === "PLAYER",
+                                            ).length < 2
+                                            ? (activeLobby.lastEvent ??
+                                              "Waiting for the other player.")
+                                            : "Both players are here. Ready when you are."}
                             </p>
                         </div>
+                        {activeLobby.snapshot.state !== "CLOSED" && (
+                            <>
+                                {activeLobby.snapshot.board && (
+                                    <>
+                                        <Scoreboard
+                                            scores={scores}
+                                            yourSymbol={
+                                                localPlayer?.symbol ?? null
+                                            }
+                                        />
+                                        <GameBoard
+                                            board={activeLobby.snapshot.board}
+                                            disabled={
+                                                activeLobby.role !== "PLAYER" ||
+                                                activeLobby.snapshot.roundstate !==
+                                                    "ACTIVE" ||
+                                                !currentTurnIsMine ||
+                                                isMovePending ||
+                                                Boolean(pendingMessage)
+                                            }
+                                            onMove={submitMove}
+                                            yourSymbol={localPlayer?.symbol ?? null}
+                                            winningLine={winningLine}
+                                        />
+                                    </>
+                                )}
+                                {activeLobby.role === "PLAYER" &&
+                                    (activeLobby.snapshot.state === "WAITING" ||
+                                        activeLobby.snapshot.state === "READY") &&
+                                    !localPlayer?.ready && (
+                                        <button
+                                            className="menu-button h-16 w-full"
+                                            disabled={Boolean(pendingMessage)}
+                                            onClick={readyToPlay}
+                                            type="button"
+                                        >
+                                            Ready to Play
+                                        </button>
+                                    )}
+                                {activeLobby.role === "PLAYER" &&
+                                    activeLobby.snapshot.state ===
+                                        "ROUND_ENDED" && (
+                                        <div className="flex w-full flex-col gap-3 sm:flex-row">
+                                            <button
+                                                className="menu-button h-16 w-full"
+                                                disabled={
+                                                    Boolean(pendingMessage) ||
+                                                    Boolean(
+                                                        localPlayer?.playagainvote,
+                                                    )
+                                                }
+                                                onClick={votePlayAgain}
+                                                type="button"
+                                            >
+                                                {localPlayer?.playagainvote
+                                                    ? "Rematch vote sent"
+                                                    : "Play Again"}
+                                            </button>
+                                            <button
+                                                className="menu-button h-16 w-full"
+                                                disabled={
+                                                    Boolean(pendingMessage) ||
+                                                    Boolean(
+                                                        localPlayer?.endgamevote,
+                                                    )
+                                                }
+                                                onClick={voteEndLobby}
+                                                type="button"
+                                            >
+                                                {localPlayer?.endgamevote
+                                                    ? "End vote sent"
+                                                    : "End Lobby"}
+                                            </button>
+                                        </div>
+                                    )}
+                            </>
+                        )}
                         <button
-                            className="menu-button h-16 w-full"
+                            className="menu-button leave-lobby-button h-16 w-full"
                             disabled={Boolean(pendingMessage)}
                             onClick={() => void leaveLobby()}
                             type="button"
@@ -485,6 +851,12 @@ function App() {
                 <Modal
                     title="How to Play"
                     onClose={() => setIsHelpOpen(false)}
+                />
+            )}
+            {finalScores && (
+                <FinalScoreModal
+                    onClose={() => setFinalScores(null)}
+                    scores={finalScores}
                 />
             )}
             {toast && (
