@@ -172,7 +172,8 @@ function createApiService(request: ApiRequest): ApiService {
         page?: number,
         limit?: number,
     ): Promise<ApiResponse<string[]>> {
-        return getPage(`${lobbyPath(lobbyCode)}/rounds`, page, limit);
+        const path = `/history/lobbies/${encodeURIComponent(lobbyCode)}/rounds`;
+        return getPage(path, page, limit);
     }
 
     function getRoundMoves(
