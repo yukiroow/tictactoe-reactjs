@@ -1,0 +1,96 @@
+.game-board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    align-self: center;
+    width: min(72%, 30vh);
+    aspect-ratio: 1;
+}
+
+.game-tile {
+    position: relative;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+}
+
+.game-tile:disabled {
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+.game-tile-mark {
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-text);
+    pointer-events: none;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: 55% 55%;
+    mask-size: 55% 55%;
+}
+
+.game-tile-mark.is-winning {
+    background-color: var(--color-move-win);
+}
+
+.game-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-text);
+    opacity: 0;
+    pointer-events: none;
+    -webkit-mask-image: var(--hover-mark);
+    mask-image: var(--hover-mark);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: 40% 40%;
+    mask-size: 40% 40%;
+}
+
+.game-tile:not(.occupied):not(:disabled):hover::after {
+    opacity: 0.35;
+}
+
+.game-board .game-tile:nth-child(1),
+.game-board .game-tile:nth-child(2),
+.game-board .game-tile:nth-child(4),
+.game-board .game-tile:nth-child(5),
+.game-board .game-tile:nth-child(7),
+.game-board .game-tile:nth-child(8) {
+    border-right: 1px solid var(--color-text);
+}
+
+.game-board .game-tile:nth-child(1),
+.game-board .game-tile:nth-child(2),
+.game-board .game-tile:nth-child(3),
+.game-board .game-tile:nth-child(4),
+.game-board .game-tile:nth-child(5),
+.game-board .game-tile:nth-child(6) {
+    border-bottom: 1px solid var(--color-text);
+}
+
+@media (max-width: 768px) {
+    .game-board {
+        width: min(84%, 38vh);
+    }
+}
+
+@media (max-width: 480px) {
+    .game-board {
+        width: min(88%, 36vh);
+    }
+}
+
+@media (max-height: 500px) {
+    .game-board {
+        width: min(62%, 34vh);
+    }
+}
