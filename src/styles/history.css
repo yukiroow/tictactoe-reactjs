@@ -18,6 +18,11 @@
     gap: 1rem;
 }
 
+.history-replay-controls > button {
+    width: 100%;
+    min-width: 0;
+}
+
 .history-move-list {
     min-height: 0;
     overflow: auto;
@@ -47,10 +52,7 @@
     }
 
     .history-replay-controls {
-        display: flex;
-        width: 100%;
-        flex-wrap: wrap;
-        justify-content: center;
+        width: min(100%, 11rem);
         gap: 0.6rem;
     }
 }
