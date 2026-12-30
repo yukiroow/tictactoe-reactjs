@@ -47,7 +47,7 @@ export function connectToLobby(
     { onEvent, onError }: LobbySocketHandlers,
 ): Promise<LobbyConnection> {
     const client = new Client({
-        brokerURL: BROKER_URL,
+        webSocketFactory: () => new WebSocket(BROKER_URL),
         reconnectDelay: 3000,
         connectionTimeout: 10000,
         heartbeatIncoming: 10000,
