@@ -9,6 +9,10 @@ export type ApiResponse<T> = {
 
 export type CreateLobbyResponse = {
     lobbycode: string;
+    playerid: string;
+    role: PlayerRole;
+    slot: PlayerSlot;
+    snapshot: LobbySnapshot;
 };
 
 export type JoinLobbyResponse = {

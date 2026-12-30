@@ -13,6 +13,7 @@ import {
     savePlayerId,
 } from "../../util/sessionStorage";
 import type { EntryMode } from "../../types/entryTypes";
+import type { JoinLobbyResponse } from "../../types/DTO";
 import { ApiError } from "../../hooks/useApiRequest";
 import { normalizeLobbyCode } from "../../util/apiUtil";
 
@@ -54,14 +55,17 @@ export async function enterLobbySession({
         savePlayerId(playerid);
 
         let targetLobbyCode = normalizeLobbyCode(lobbyCode);
+        let joinedLobby: JoinLobbyResponse;
         if (mode === "createLobby") {
             const createdLobby = await api.createLobby(playerid);
             targetLobbyCode = normalizeLobbyCode(createdLobby.lobbycode);
             createdLobbyCode = targetLobbyCode;
+            connection = await connectToLobby(targetLobbyCode, handlers);
+            joinedLobby = createdLobby;
+        } else {
+            connection = await connectToLobby(targetLobbyCode, handlers);
+            joinedLobby = await api.joinLobby(targetLobbyCode, playerid);
         }
-
-        connection = await connectToLobby(targetLobbyCode, handlers);
-        const joinedLobby = await api.joinLobby(targetLobbyCode, playerid);
         const session: LobbySession = {
             lobbyCode: targetLobbyCode,
             playerid,
