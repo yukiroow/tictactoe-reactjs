@@ -22,14 +22,18 @@ import {
     updateSnapshotFromEvent,
 } from "./features/lobby/lobbyUtils";
 import { useApi } from "./services/api";
-import type { LobbyConnection } from "./services/lobbySocket";
+import {
+    LobbyConnectionError,
+    type LobbyConnection,
+} from "./services/lobbySocket";
 import type { LobbyEvent, LobbySnapshot, MoveSymbol } from "./types/Game";
 import type { LobbySession } from "./types/Session";
 import type { Screen, Theme } from "./types/Screen";
 import { getSavedTheme } from "./util/themeUtil";
-import { getSavedPlayerId } from "./util/sessionStorage";
+import { clearLobbySession, getSavedPlayerId } from "./util/sessionStorage";
 import { normalizeLobbyCode } from "./util/apiUtil";
 import { normalizeUsername } from "./util/playerUtil";
+import { ApiError, ServerUnavailableError } from "./hooks/useApiRequest";
 import "./styles/background.css";
 import "./styles/lobby.css";
 import "./styles/title.css";
@@ -57,6 +61,25 @@ function App() {
     const closingLobbyRef = useRef<string | null>(null);
     const countedRoundsRef = useRef(new Set<string>());
     const scoresRef = useRef({ X: 0, O: 0 });
+
+    const returnToMenuAfterDisconnect = () => {
+        void connectionRef.current?.disconnect().catch(() => {});
+        connectionRef.current = null;
+        closingLobbyRef.current = null;
+        clearLobbySession();
+        setActiveLobby(null);
+        setScreen("menu");
+        setIsLeaveLobbyModalOpen(false);
+        setFinalScores(null);
+        setPendingMessage(null);
+        setIsMovePending(false);
+        setToast("The server connection was lost. You were returned to the menu.");
+    };
+
+    const isServerUnavailable = (error: unknown): boolean =>
+        error instanceof ServerUnavailableError ||
+        error instanceof LobbyConnectionError ||
+        (error instanceof ApiError && error.status >= 500);
 
     const cancelLeaveLobbyModal = useCallback(() => {
         setIsLeaveLobbyModalOpen(false);
@@ -158,6 +181,10 @@ function App() {
         try {
             applySnapshot(lobbyCode, await action());
         } catch (error) {
+            if (isServerUnavailable(error)) {
+                returnToMenuAfterDisconnect();
+                return;
+            }
             setToast(
                 error instanceof Error
                     ? error.message
@@ -190,6 +217,10 @@ function App() {
                 await api.makeMove(lobbyCode, playerid, roundId, location),
             );
         } catch (error) {
+            if (isServerUnavailable(error)) {
+                returnToMenuAfterDisconnect();
+                return;
+            }
             setToast(
                 error instanceof Error
                     ? error.message
@@ -259,6 +290,7 @@ function App() {
                 handlers: {
                     onEvent: handleLobbyEvent,
                     onError: (error) => setToast(error.message),
+                    onDisconnect: returnToMenuAfterDisconnect,
                 },
             });
 
@@ -276,6 +308,10 @@ function App() {
                 setToast("The lobby is full. You joined as a spectator.");
             }
         } catch (error) {
+            if (isServerUnavailable(error)) {
+                returnToMenuAfterDisconnect();
+                return;
+            }
             setToast(
                 error instanceof Error
                     ? error.message
@@ -302,6 +338,10 @@ function App() {
             setFinalScores(scoresRef.current);
             setToast("You left the lobby.");
         } catch (error) {
+            if (isServerUnavailable(error)) {
+                returnToMenuAfterDisconnect();
+                return;
+            }
             if (!activeLobby.isClosed) {
                 closingLobbyRef.current = null;
             }

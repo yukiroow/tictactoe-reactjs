@@ -18,6 +18,13 @@ export class ApiError extends Error {
     }
 }
 
+export class ServerUnavailableError extends Error {
+    constructor(message: string, cause: unknown) {
+        super(message, { cause });
+        this.name = "ServerUnavailableError";
+    }
+}
+
 function getErrorMessage(data: unknown, status: number): string {
     if (
         typeof data === "object" &&
@@ -43,17 +50,16 @@ async function fetchResponse(
         });
     } catch (error) {
         if (error instanceof DOMException && error.name === "TimeoutError") {
-            throw new Error(
+            throw new ServerUnavailableError(
                 "The server took too long to respond. Please try again.",
-                {
-                    cause: error,
-                },
+                error,
             );
         }
 
-        throw new Error("Could not reach the game server. Please try again.", {
-            cause: error,
-        });
+        throw new ServerUnavailableError(
+            "Could not reach the game server. Please try again.",
+            error,
+        );
     }
 }
 

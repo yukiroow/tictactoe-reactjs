@@ -16,7 +16,15 @@ const LOBBY_EVENT_TYPES = new Set<LobbyEvent["type"]>([
 export type LobbySocketHandlers = {
     onEvent: (event: LobbyEvent) => void;
     onError?: (error: Error) => void;
+    onDisconnect?: (error: LobbyConnectionError) => void;
 };
+
+export class LobbyConnectionError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "LobbyConnectionError";
+    }
+}
 
 export type LobbyConnection = {
     disconnect: () => Promise<void>;
@@ -44,7 +52,7 @@ function parseLobbyEvent(message: IMessage): LobbyEvent {
 
 export function connectToLobby(
     lobbyCode: string,
-    { onEvent, onError }: LobbySocketHandlers,
+    { onEvent, onError, onDisconnect }: LobbySocketHandlers,
 ): Promise<LobbyConnection> {
     const normalizedLobbyCode = normalizeLobbyCode(lobbyCode);
     const client = new Client({
@@ -58,13 +66,23 @@ export function connectToLobby(
     let subscription: StompSubscription | null = null;
     let hasConnected = false;
     let isDisconnected = false;
+    let hasReportedDisconnect = false;
 
     const connectPromise = new Promise<LobbyConnection>((resolve, reject) => {
         const failInitialConnection = (error: Error) => {
-            onError?.(error);
             if (!hasConnected) {
+                if (isDisconnected) return;
+                isDisconnected = true;
                 void client.deactivate();
                 reject(error);
+                return;
+            }
+            if (isDisconnected || hasReportedDisconnect) return;
+            hasReportedDisconnect = true;
+            if (onDisconnect) {
+                onDisconnect(new LobbyConnectionError(error.message));
+            } else {
+                void client.deactivate();
             }
         };
 
@@ -98,7 +116,7 @@ export function connectToLobby(
 
         client.onStompError = (frame) => {
             failInitialConnection(
-                new Error(
+                new LobbyConnectionError(
                     frame.headers.message || "The lobby connection failed.",
                 ),
             );
@@ -106,14 +124,28 @@ export function connectToLobby(
 
         client.onWebSocketError = () => {
             failInitialConnection(
-                new Error("Could not connect to the lobby updates."),
+                new LobbyConnectionError(
+                    "Could not connect to the lobby updates.",
+                ),
             );
         };
 
         client.onWebSocketClose = () => {
-            if (hasConnected && !isDisconnected) {
-                onError?.(
-                    new Error("The lobby updates connection was interrupted."),
+            if (hasConnected && !isDisconnected && !hasReportedDisconnect) {
+                failInitialConnection(
+                    new LobbyConnectionError(
+                        "The lobby updates connection was interrupted.",
+                    ),
+                );
+            }
+        };
+
+        client.onHeartbeatLost = () => {
+            if (!isDisconnected && !hasReportedDisconnect) {
+                failInitialConnection(
+                    new LobbyConnectionError(
+                        "The lobby updates connection was interrupted.",
+                    ),
                 );
             }
         };
