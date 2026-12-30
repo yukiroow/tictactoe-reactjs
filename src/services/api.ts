@@ -36,10 +36,6 @@ export type ApiService = {
         lobbyCode: string,
         playerid: string,
     ) => Promise<LobbySnapshot>;
-    voteEndLobby: (
-        lobbyCode: string,
-        playerid: string,
-    ) => Promise<LobbySnapshot>;
     getPlayers: (
         page?: number,
         limit?: number,
@@ -137,13 +133,6 @@ function createApiService(request: ApiRequest): ApiService {
         return postJson(`${lobbyPath(lobbyCode)}/play-again`, { playerid });
     }
 
-    function voteEndLobby(
-        lobbyCode: string,
-        playerid: string,
-    ): Promise<LobbySnapshot> {
-        return postJson(`${lobbyPath(lobbyCode)}/end`, { playerid });
-    }
-
     function getPlayers(
         page?: number,
         limit?: number,
@@ -194,7 +183,6 @@ function createApiService(request: ApiRequest): ApiService {
         readyLobby,
         makeMove,
         votePlayAgain,
-        voteEndLobby,
         getPlayers,
         getPlayerLobbies,
         getLobbies,

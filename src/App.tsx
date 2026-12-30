@@ -200,35 +200,6 @@ function App() {
         );
     };
 
-    const voteEndLobby = async () => {
-        if (!activeLobby || pendingMessage) return;
-
-        const { lobbyCode, playerid } = activeLobby;
-        closingLobbyRef.current = lobbyCode;
-        setPendingMessage("Sending end vote...");
-
-        try {
-            const snapshot = await api.voteEndLobby(lobbyCode, playerid);
-            applySnapshot(lobbyCode, snapshot);
-
-            await leaveLobbySession(api, activeLobby, connectionRef.current);
-            connectionRef.current = null;
-            setActiveLobby(null);
-            setScreen("menu");
-            setFinalScores(scoresRef.current);
-            setToast("The lobby has ended.");
-        } catch (error) {
-            closingLobbyRef.current = null;
-            setToast(
-                error instanceof Error
-                    ? error.message
-                    : "Could not end the lobby. Please try again.",
-            );
-        } finally {
-            setPendingMessage(null);
-        }
-    };
-
     const closeLobbySession = async (lobbyCode: string) => {
         if (closingLobbyRef.current === lobbyCode) return;
         closingLobbyRef.current = lobbyCode;
@@ -414,7 +385,6 @@ function App() {
                         onCopyError={() =>
                             setToast("Could not copy the lobby code.")
                         }
-                        onEndLobby={voteEndLobby}
                         onLeave={() => void leaveLobby()}
                         onMove={submitMove}
                         onPlayAgain={votePlayAgain}
@@ -425,7 +395,6 @@ function App() {
                             opponentPlayer?.playagainvote,
                         )}
                         pendingMessage={pendingMessage}
-                        playerVotedToEnd={Boolean(localPlayer?.endgamevote)}
                         playerVotedToPlayAgain={Boolean(
                             localPlayer?.playagainvote,
                         )}

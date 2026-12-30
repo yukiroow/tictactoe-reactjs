@@ -12,10 +12,8 @@ type GameFeatureProps = {
     opponentVotedToPlayAgain: boolean;
     opponentPlayerId: string | null;
     playerVotedToPlayAgain: boolean;
-    playerVotedToEnd: boolean;
     onMove: (location: number) => void;
     onPlayAgain: () => void;
-    onEndLobby: () => void;
 };
 
 export function GameFeature({
@@ -27,10 +25,8 @@ export function GameFeature({
     opponentVotedToPlayAgain,
     opponentPlayerId,
     playerVotedToPlayAgain,
-    playerVotedToEnd,
     onMove,
     onPlayAgain,
-    onEndLobby,
 }: GameFeatureProps) {
     const isPlayer = lobby.role === "PLAYER";
     const snapshot = lobby.snapshot;
@@ -83,14 +79,6 @@ export function GameFeature({
                                 : opponentVotedToPlayAgain
                                   ? "Accept Rematch"
                                   : "Play Again"}
-                        </button>
-                        <button
-                            className="menu-button h-16 w-full"
-                            disabled={disabled || playerVotedToEnd}
-                            onClick={onEndLobby}
-                            type="button"
-                        >
-                            {playerVotedToEnd ? "End vote sent" : "End Lobby"}
                         </button>
                     </div>
                 </div>

@@ -9,7 +9,6 @@ const LOBBY_EVENT_TYPES = new Set<LobbyEvent["type"]>([
     "MOVE_RECORDED",
     "ROUND_ENDED",
     "PLAY_AGAIN_VOTE",
-    "END_GAME_VOTE",
     "LOBBY_CLOSED",
 ]);
 

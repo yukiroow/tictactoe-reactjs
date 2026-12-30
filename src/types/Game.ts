@@ -20,7 +20,6 @@ export type PlayerSnapshot = {
     slot: PlayerSlot | null;
     ready: boolean;
     playagainvote: boolean;
-    endgamevote: boolean;
     symbol: MoveSymbol | null;
 };
 
@@ -77,11 +76,11 @@ export type LobbyEvent =
           board: Board;
       })
     | (LobbyEventBase & {
-          type: "PLAY_AGAIN_VOTE" | "END_GAME_VOTE";
+          type: "PLAY_AGAIN_VOTE";
           playerid: string;
           voted: boolean;
       })
     | (LobbyEventBase & {
           type: "LOBBY_CLOSED";
-          reason: "MUTUAL_AGREEMENT" | "PLAYER_LEFT";
+          reason: "PLAYER_LEFT";
       });

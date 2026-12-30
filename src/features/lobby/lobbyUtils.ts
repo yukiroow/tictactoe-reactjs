@@ -32,7 +32,6 @@ export function updateSnapshotFromEvent(
                     slot: event.slot,
                     ready: false,
                     playagainvote: false,
-                    endgamevote: false,
                     symbol: null,
                 },
             ],
@@ -95,14 +94,12 @@ export function updateSnapshotFromEvent(
         };
     }
 
-    if (event.type === "PLAY_AGAIN_VOTE" || event.type === "END_GAME_VOTE") {
+    if (event.type === "PLAY_AGAIN_VOTE") {
         return {
             ...snapshot,
             players: snapshot.players.map((player) =>
                 player.playerid === event.playerid
-                    ? event.type === "PLAY_AGAIN_VOTE"
-                        ? { ...player, playagainvote: event.voted }
-                        : { ...player, endgamevote: event.voted }
+                    ? { ...player, playagainvote: event.voted }
                     : player,
             ),
         };

@@ -12,13 +12,11 @@ type LobbyFeatureProps = {
     opponentReady: boolean;
     opponentVotedToPlayAgain: boolean;
     playerVotedToPlayAgain: boolean;
-    playerVotedToEnd: boolean;
     onCopy: () => void;
     onCopyError: () => void;
     onReady: () => void;
     onMove: (location: number) => void;
     onPlayAgain: () => void;
-    onEndLobby: () => void;
     onLeave: () => void;
 };
 
@@ -31,13 +29,11 @@ export function LobbyFeature({
     opponentReady,
     opponentVotedToPlayAgain,
     playerVotedToPlayAgain,
-    playerVotedToEnd,
     onCopy,
     onCopyError,
     onReady,
     onMove,
     onPlayAgain,
-    onEndLobby,
     onLeave,
 }: LobbyFeatureProps) {
     const { snapshot } = lobby;
@@ -102,12 +98,10 @@ export function LobbyFeature({
                     <GameFeature
                         disabled={Boolean(pendingMessage) || isMovePending}
                         lobby={lobby}
-                        onEndLobby={onEndLobby}
                         onMove={onMove}
                         onPlayAgain={onPlayAgain}
                         opponentPlayerId={opponentPlayerId}
                         opponentVotedToPlayAgain={opponentVotedToPlayAgain}
-                        playerVotedToEnd={playerVotedToEnd}
                         playerVotedToPlayAgain={playerVotedToPlayAgain}
                         scores={scores}
                         winningLine={winningLine}
