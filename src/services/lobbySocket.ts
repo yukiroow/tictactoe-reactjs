@@ -1,0 +1,124 @@
+import { Client, type IMessage, type StompSubscription } from "@stomp/stompjs";
+import type { LobbyEvent } from "../types/Game";
+
+const BROKER_URL = import.meta.env.VITE_WS_URL;
+const LOBBY_EVENT_TYPES = new Set<LobbyEvent["type"]>([
+    "PLAYER_JOINED",
+    "PLAYER_READY",
+    "ROUND_STARTED",
+    "MOVE_RECORDED",
+    "ROUND_ENDED",
+    "PLAY_AGAIN_VOTE",
+    "END_GAME_VOTE",
+    "LOBBY_CLOSED",
+]);
+
+export type LobbySocketHandlers = {
+    onEvent: (event: LobbyEvent) => void;
+    onError?: (error: Error) => void;
+};
+
+export type LobbyConnection = {
+    disconnect: () => Promise<void>;
+};
+
+function parseLobbyEvent(message: IMessage): LobbyEvent {
+    const payload: unknown = JSON.parse(message.body);
+
+    if (
+        typeof payload !== "object" ||
+        payload === null ||
+        !("type" in payload) ||
+        !("lobbycode" in payload) ||
+        !("roundid" in payload) ||
+        typeof payload.lobbycode !== "string" ||
+        !(typeof payload.roundid === "string" || payload.roundid === null) ||
+        typeof payload.type !== "string" ||
+        !LOBBY_EVENT_TYPES.has(payload.type as LobbyEvent["type"])
+    ) {
+        throw new Error("Received an invalid lobby update.");
+    }
+
+    return payload as LobbyEvent;
+}
+
+export function connectToLobby(
+    lobbyCode: string,
+    { onEvent, onError }: LobbySocketHandlers,
+): Promise<LobbyConnection> {
+    const client = new Client({
+        brokerURL: BROKER_URL,
+        reconnectDelay: 3000,
+        connectionTimeout: 10000,
+        heartbeatIncoming: 10000,
+        heartbeatOutgoing: 10000,
+    });
+
+    let subscription: StompSubscription | null = null;
+    let hasConnected = false;
+    let isDisconnected = false;
+
+    const connectPromise = new Promise<LobbyConnection>((resolve, reject) => {
+        const failInitialConnection = (error: Error) => {
+            onError?.(error);
+            if (!hasConnected) {
+                void client.deactivate();
+                reject(error);
+            }
+        };
+
+        client.onConnect = () => {
+            hasConnected = true;
+            subscription = client.subscribe(
+                `/topic/lobbies/${encodeURIComponent(lobbyCode)}`,
+                (message) => {
+                    try {
+                        const event = parseLobbyEvent(message);
+                        if (event.lobbycode === lobbyCode) onEvent(event);
+                    } catch (error) {
+                        onError?.(
+                            error instanceof Error
+                                ? error
+                                : new Error("Could not read lobby update."),
+                        );
+                    }
+                },
+            );
+
+            resolve({
+                disconnect: async () => {
+                    if (isDisconnected) return;
+                    isDisconnected = true;
+                    subscription?.unsubscribe();
+                    await client.deactivate();
+                },
+            });
+        };
+
+        client.onStompError = (frame) => {
+            failInitialConnection(
+                new Error(
+                    frame.headers.message || "The lobby connection failed.",
+                ),
+            );
+        };
+
+        client.onWebSocketError = () => {
+            failInitialConnection(
+                new Error("Could not connect to the lobby updates."),
+            );
+        };
+
+        client.onWebSocketClose = () => {
+            if (hasConnected && !isDisconnected) {
+                onError?.(
+                    new Error("The lobby updates connection was interrupted."),
+                );
+            }
+        };
+
+        client.activate();
+    });
+
+    return connectPromise;
+}
