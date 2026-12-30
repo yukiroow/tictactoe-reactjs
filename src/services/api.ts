@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useApiRequest } from "../hooks/useApiRequest";
-import { lobbyPath } from "../util/apiUtil";
+import { lobbyPath, normalizeLobbyCode } from "../util/apiUtil";
 import type {
     ApiResponse,
     CreateLobbyResponse,
@@ -161,7 +161,7 @@ function createApiService(request: ApiRequest): ApiService {
         page?: number,
         limit?: number,
     ): Promise<ApiResponse<string[]>> {
-        const path = `/history/lobbies/${encodeURIComponent(lobbyCode)}/rounds`;
+        const path = `/history/lobbies/${encodeURIComponent(normalizeLobbyCode(lobbyCode))}/rounds`;
         return getPage(path, page, limit);
     }
 

@@ -14,6 +14,7 @@ import {
 } from "../../util/sessionStorage";
 import type { EntryMode } from "../../types/entryTypes";
 import { ApiError } from "../../hooks/useApiRequest";
+import { normalizeLobbyCode } from "../../util/apiUtil";
 
 type EnterLobbySessionOptions = {
     mode: EntryMode;
@@ -52,10 +53,10 @@ export async function enterLobbySession({
         await api.createPlayer(playerid);
         savePlayerId(playerid);
 
-        let targetLobbyCode = lobbyCode;
+        let targetLobbyCode = normalizeLobbyCode(lobbyCode);
         if (mode === "createLobby") {
             const createdLobby = await api.createLobby(playerid);
-            targetLobbyCode = createdLobby.lobbycode;
+            targetLobbyCode = normalizeLobbyCode(createdLobby.lobbycode);
             createdLobbyCode = targetLobbyCode;
         }
 

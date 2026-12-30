@@ -27,6 +27,7 @@ import type { LobbySession } from "./types/Session";
 import type { Screen, Theme } from "./types/Screen";
 import { getSavedTheme } from "./util/themeUtil";
 import { getSavedPlayerId } from "./util/sessionStorage";
+import { normalizeLobbyCode } from "./util/apiUtil";
 import { normalizeUsername } from "./util/playerUtil";
 import "./styles/background.css";
 import "./styles/lobby.css";
@@ -231,7 +232,9 @@ function App() {
         }
 
         const lobbyCode =
-            mode === "joinLobby" ? lobbyCodeInput.join("").trim() : "";
+            mode === "joinLobby"
+                ? normalizeLobbyCode(lobbyCodeInput.join("").trim())
+                : "";
         if (mode === "joinLobby" && !/^[A-Za-z0-9]{6}$/.test(lobbyCode)) {
             setToast("Enter a six-character lobby code.");
             return;

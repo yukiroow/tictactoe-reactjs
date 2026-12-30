@@ -1,3 +1,5 @@
+import { normalizeLobbyCode } from "./apiUtil";
+
 const PLAYER_ID_KEY = "player-id";
 const LOBBY_CODE_KEY = "lobby-code";
 
@@ -6,7 +8,8 @@ export function getSavedPlayerId(): string {
 }
 
 export function getSavedLobbyCode(): string | null {
-    return sessionStorage.getItem(LOBBY_CODE_KEY);
+    const lobbyCode = sessionStorage.getItem(LOBBY_CODE_KEY);
+    return lobbyCode ? normalizeLobbyCode(lobbyCode) : null;
 }
 
 export function savePlayerId(playerid: string): void {
@@ -14,7 +17,7 @@ export function savePlayerId(playerid: string): void {
 }
 
 export function saveLobbySession(lobbyCode: string, playerid: string): void {
-    sessionStorage.setItem(LOBBY_CODE_KEY, lobbyCode);
+    sessionStorage.setItem(LOBBY_CODE_KEY, normalizeLobbyCode(lobbyCode));
     sessionStorage.setItem(PLAYER_ID_KEY, playerid);
 }
 

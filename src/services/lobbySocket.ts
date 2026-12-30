@@ -1,5 +1,6 @@
 import { Client, type IMessage, type StompSubscription } from "@stomp/stompjs";
 import type { LobbyEvent } from "../types/Game";
+import { normalizeLobbyCode } from "../util/apiUtil";
 
 const BROKER_URL = import.meta.env.VITE_WS_URL;
 const LOBBY_EVENT_TYPES = new Set<LobbyEvent["type"]>([
@@ -45,6 +46,7 @@ export function connectToLobby(
     lobbyCode: string,
     { onEvent, onError }: LobbySocketHandlers,
 ): Promise<LobbyConnection> {
+    const normalizedLobbyCode = normalizeLobbyCode(lobbyCode);
     const client = new Client({
         webSocketFactory: () => new WebSocket(BROKER_URL),
         reconnectDelay: 3000,
@@ -69,11 +71,11 @@ export function connectToLobby(
         client.onConnect = () => {
             hasConnected = true;
             subscription = client.subscribe(
-                `/topic/lobbies/${encodeURIComponent(lobbyCode)}`,
+                `/topic/lobbies/${encodeURIComponent(normalizedLobbyCode)}`,
                 (message) => {
                     try {
                         const event = parseLobbyEvent(message);
-                        if (event.lobbycode === lobbyCode) onEvent(event);
+                        if (event.lobbycode === normalizedLobbyCode) onEvent(event);
                     } catch (error) {
                         onError?.(
                             error instanceof Error

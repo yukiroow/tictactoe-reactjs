@@ -11,6 +11,7 @@ export function LobbyCodeInput({ value, onChange }: LobbyCodeInputProps) {
     const replaceFrom = (start: number, rawValue: string) => {
         const characters = rawValue
             .replace(/[^a-z0-9]/gi, "")
+            .toUpperCase()
             .slice(0, 6 - start);
         const nextValue = [...value];
 
