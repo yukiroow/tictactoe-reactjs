@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 type FinalScoreModalProps = {
     scores: { X: number; O: number };
@@ -6,15 +7,19 @@ type FinalScoreModalProps = {
 };
 
 export function FinalScoreModal({ scores, onClose }: FinalScoreModalProps) {
+    const dialogRef = useRef<HTMLElement>(null);
+    const closeButtonRef = useRef<HTMLButtonElement>(null);
     const closeTimeoutRef = useRef<number | null>(null);
     const [isClosing, setIsClosing] = useState(false);
     const winner = scores.X > scores.O ? "X" : scores.O > scores.X ? "O" : null;
 
-    const closeModal = () => {
+    const closeModal = useCallback(() => {
         if (isClosing) return;
         setIsClosing(true);
         closeTimeoutRef.current = window.setTimeout(onClose, 250);
-    };
+    }, [isClosing, onClose]);
+
+    useDialogFocus(dialogRef, closeButtonRef, closeModal);
 
     useEffect(() => {
         return () => {
@@ -27,12 +32,18 @@ export function FinalScoreModal({ scores, onClose }: FinalScoreModalProps) {
     return (
         <div
             className={`fixed inset-0 z-30 grid place-items-center bg-black/10 p-3 backdrop-blur-[1px] ${isClosing ? "modal-backdrop-exit" : "modal-backdrop-enter"}`}
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget) closeModal();
+            }}
         >
             <section
                 aria-labelledby="final-score-title"
+                aria-describedby="final-score-result"
                 aria-modal="true"
                 className={`${isClosing ? "help-modal-exit" : "help-modal-enter"} flex max-h-[90dvh] w-[min(50rem,94vw)] flex-col items-center gap-6 overflow-y-auto rounded-lg border border-solid border-(--color-grid) bg-(--color-panel) p-8 text-center sm:p-10`}
                 role="dialog"
+                ref={dialogRef}
+                tabIndex={-1}
             >
                 <h2
                     className="font-display text-5xl uppercase tracking-[0.08em] max-[480px]:text-4xl"
@@ -40,7 +51,7 @@ export function FinalScoreModal({ scores, onClose }: FinalScoreModalProps) {
                 >
                     Final Score
                 </h2>
-                <p className="text-[2.2rem] italic max-[480px]:text-[1.8rem]">
+                <p className="text-[2.2rem] italic max-[480px]:text-[1.8rem]" id="final-score-result">
                     {winner ? `${winner} wins!` : "It's a draw!"}
                 </p>
                 <div className="flex w-full items-center justify-between border-y border-dashed border-(--color-grid) px-4 py-6">
@@ -72,6 +83,7 @@ export function FinalScoreModal({ scores, onClose }: FinalScoreModalProps) {
                     className="menu-button h-16 w-full max-w-56"
                     disabled={isClosing}
                     onClick={closeModal}
+                    ref={closeButtonRef}
                     type="button"
                 >
                     OK

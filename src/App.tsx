@@ -193,7 +193,7 @@ function App() {
 
     useEffect(() => {
         const handleKeyboard = (event: KeyboardEvent) => {
-            if (isHelpOpen || pendingMessage) return;
+            if (isHelpOpen || finalScores || pendingMessage) return;
 
             if (screen === "title" && event.key === "Enter") {
                 setScreen("menu");
@@ -211,7 +211,7 @@ function App() {
 
         window.addEventListener("keydown", handleKeyboard);
         return () => window.removeEventListener("keydown", handleKeyboard);
-    }, [isHelpOpen, pendingMessage, screen]);
+    }, [finalScores, isHelpOpen, pendingMessage, screen]);
 
     useEffect(() => {
         return () => {

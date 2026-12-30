@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 type ModalProps = {
     title: string;
@@ -25,6 +26,7 @@ const instructions = [
 ];
 
 export function Modal({ title, onClose }: ModalProps) {
+    const dialogRef = useRef<HTMLElement>(null);
     const closeButtonRef = useRef<HTMLButtonElement>(null);
     const closeTimeoutRef = useRef<number | null>(null);
     const isClosingRef = useRef(false);
@@ -38,21 +40,15 @@ export function Modal({ title, onClose }: ModalProps) {
         closeTimeoutRef.current = window.setTimeout(onClose, 250);
     }, [onClose]);
 
+    useDialogFocus(dialogRef, closeButtonRef, closeModal);
+
     useEffect(() => {
-        closeButtonRef.current?.focus();
-
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") closeModal();
-        };
-        window.addEventListener("keydown", closeOnEscape);
-
         return () => {
-            window.removeEventListener("keydown", closeOnEscape);
             if (closeTimeoutRef.current !== null) {
                 window.clearTimeout(closeTimeoutRef.current);
             }
         };
-    }, [closeModal]);
+    }, []);
 
     return (
         <div
@@ -68,6 +64,8 @@ export function Modal({ title, onClose }: ModalProps) {
                 aria-modal="true"
                 className={`${isClosing ? "help-modal-exit" : "help-modal-enter"} relative flex max-h-[90vh] w-[50vw] min-w-120 max-w-200 flex-col gap-8 overflow-y-auto rounded-lg border border-solid border-(--color-grid) bg-(--color-panel) p-10 max-md:w-[92vw] max-md:min-w-0 max-md:px-8 max-[480px]:max-h-[94vh] max-[480px]:w-[94vw] max-[480px]:gap-[1.2rem] max-[480px]:px-[1.2rem] max-[480px]:py-[1.6rem]`}
                 role="dialog"
+                ref={dialogRef}
+                tabIndex={-1}
             >
                 <button
                     aria-label="Close help"

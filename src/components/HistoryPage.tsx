@@ -223,6 +223,7 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
                 role="tablist"
             >
                 <button
+                    aria-controls="history-tab-panel"
                     aria-selected={activeTab === "lobbies"}
                     className={`flex-1 rounded-lg border border-dashed px-3 py-2 ${activeTab === "lobbies" ? "border-(--color-text) bg-(--color-bg)" : "border-transparent"}`}
                     onClick={() => selectTab("lobbies")}
@@ -231,11 +232,14 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
                         tabRefs.current[0] = element;
                     }}
                     role="tab"
+                    tabIndex={activeTab === "lobbies" ? 0 : -1}
                     type="button"
+                    id="history-lobbies-tab"
                 >
                     All Lobbies
                 </button>
                 <button
+                    aria-controls="history-tab-panel"
                     aria-selected={activeTab === "players"}
                     className={`flex-1 rounded-lg border border-dashed px-3 py-2 ${activeTab === "players" ? "border-(--color-text) bg-(--color-bg)" : "border-transparent"}`}
                     onClick={() => selectTab("players")}
@@ -244,7 +248,9 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
                         tabRefs.current[1] = element;
                     }}
                     role="tab"
+                    tabIndex={activeTab === "players" ? 0 : -1}
                     type="button"
+                    id="history-players-tab"
                 >
                     Per Player
                 </button>
@@ -252,7 +258,9 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
             <section
                 aria-label={heading}
                 aria-live="polite"
+                aria-labelledby={activeTab === "lobbies" ? "history-lobbies-tab" : "history-players-tab"}
                 className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
+                id="history-tab-panel"
                 role="tabpanel"
             >
                 <h2 className="break-all text-center text-[2rem]">
