@@ -34,8 +34,11 @@ export function GameFeature({
 }: GameFeatureProps) {
     const isPlayer = lobby.role === "PLAYER";
     const snapshot = lobby.snapshot;
-    const player = snapshot.players.find((item) => item.playerid === lobby.playerid);
-    const yourTurn = player?.symbol !== null && snapshot.turn === player?.symbol;
+    const player = snapshot.players.find(
+        (item) => item.playerid === lobby.playerid,
+    );
+    const yourTurn =
+        player?.symbol !== null && snapshot.turn === player?.symbol;
 
     return (
         <>
@@ -44,7 +47,12 @@ export function GameFeature({
                     <Scoreboard scores={scores} yourSymbol={yourSymbol} />
                     <GameBoard
                         board={snapshot.board}
-                        disabled={disabled || snapshot.roundstate !== "ACTIVE" || !yourTurn || !isPlayer}
+                        disabled={
+                            disabled ||
+                            snapshot.roundstate !== "ACTIVE" ||
+                            !yourTurn ||
+                            !isPlayer
+                        }
                         onMove={onMove}
                         yourSymbol={yourSymbol}
                         winningLine={winningLine}
@@ -54,7 +62,10 @@ export function GameFeature({
             {isPlayer && snapshot.state === "ROUND_ENDED" && (
                 <div className="flex w-full flex-col gap-2">
                     {(opponentVotedToPlayAgain || playerVotedToPlayAgain) && (
-                        <p aria-live="polite" className="text-center text-[1.4rem]">
+                        <p
+                            aria-live="polite"
+                            className="text-center text-[1.4rem]"
+                        >
                             {opponentVotedToPlayAgain
                                 ? `${opponentPlayerId ?? "Your opponent"} voted to play again.`
                                 : "Your rematch vote is sent. Waiting for the other player."}

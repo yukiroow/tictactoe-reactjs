@@ -5,154 +5,32 @@ import { Spinner } from "./components/Spinner";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
 import { Toast } from "./components/Toast";
 import { HistoryPage } from "./features/history/HistoryPage";
+import { addRoundWin } from "./features/game/gameUtils";
+import type { EntryMode } from "./types/entryTypes";
 import { LobbyEntryForm } from "./features/entry/LobbyEntryForm";
 import { MainMenu } from "./features/entry/MainMenu";
 import { TitleScreen } from "./features/entry/TitleScreen";
 import { LobbyFeature } from "./features/lobby/LobbyFeature";
-import { ApiError } from "./hooks/useApiRequest";
+import {
+    closeLobbySession as closeLobbySessionAction,
+    enterLobbySession,
+    leaveLobbySession,
+} from "./features/lobby/lobbyActions";
+import {
+    getLobbyEventMessage,
+    updateSnapshotFromEvent,
+} from "./features/lobby/lobbyUtils";
 import { useApi } from "./services/api";
 import type { LobbyConnection } from "./services/lobbySocket";
-import { connectToLobby } from "./services/lobbySocket";
 import type { LobbyEvent, LobbySnapshot, MoveSymbol } from "./types/Game";
 import type { LobbySession } from "./types/Session";
 import type { Screen, Theme } from "./types/Screen";
 import { getSavedTheme } from "./util/themeUtil";
-import {
-    clearLobbySession,
-    getSavedLobbyCode,
-    getSavedPlayerId,
-    saveLobbySession,
-    savePlayerId,
-} from "./util/sessionStorage";
+import { getSavedPlayerId } from "./util/sessionStorage";
+import { normalizeUsername } from "./util/playerUtil";
 import "./styles/background.css";
 import "./styles/lobby.css";
 import "./styles/title.css";
-
-type EntryMode = "createLobby" | "joinLobby";
-
-const reservedUsernames = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
-
-function normalizeUsername(value: string): string | null {
-    const username = value.trim().toLowerCase();
-    if (
-        !/^[a-z0-9_-]{1,64}$/.test(username) ||
-        reservedUsernames.test(username)
-    ) {
-        return null;
-    }
-    return username;
-}
-
-function getLobbyEventMessage(event: LobbyEvent): string | null {
-    if (event.type === "PLAYER_JOINED") {
-        return event.role === "SPECTATOR"
-            ? `${event.playerid} joined as a spectator.`
-            : "The other player joined the lobby.";
-    }
-    if (event.type === "LOBBY_CLOSED") return "The lobby has been closed.";
-    return null;
-}
-
-function updateSnapshotFromEvent(
-    snapshot: LobbySnapshot,
-    event: LobbyEvent,
-): LobbySnapshot {
-    if (event.type === "PLAYER_JOINED") {
-        if (
-            snapshot.players.some(
-                (player) => player.playerid === event.playerid,
-            )
-        ) {
-            return snapshot;
-        }
-        return {
-            ...snapshot,
-            players: [
-                ...snapshot.players,
-                {
-                    playerid: event.playerid,
-                    role: event.role,
-                    slot: event.slot,
-                    ready: false,
-                    playagainvote: false,
-                    endgamevote: false,
-                    symbol: null,
-                },
-            ],
-        };
-    }
-
-    if (event.type === "PLAYER_READY") {
-        return {
-            ...snapshot,
-            players: snapshot.players.map((player) =>
-                player.playerid === event.playerid
-                    ? { ...player, ready: event.ready }
-                    : player,
-            ),
-        };
-    }
-
-    if (event.type === "ROUND_STARTED") {
-        return {
-            ...snapshot,
-            state: "PLAYING",
-            players: snapshot.players.map((player) => ({
-                ...player,
-                symbol:
-                    event.players.find(
-                        (roundPlayer) =>
-                            roundPlayer.playerid === player.playerid,
-                    )?.symbol ?? null,
-            })),
-            roundid: event.roundid,
-            board: event.board,
-            turn: event.turn,
-            roundstate: "ACTIVE",
-            winner: null,
-            draw: false,
-        };
-    }
-
-    if (event.type === "MOVE_RECORDED") {
-        return {
-            ...snapshot,
-            state: event.roundstate === "COMPLETED" ? "ROUND_ENDED" : "PLAYING",
-            roundid: event.roundid,
-            board: event.board,
-            turn: event.turn,
-            roundstate: event.roundstate,
-        };
-    }
-
-    if (event.type === "ROUND_ENDED") {
-        return {
-            ...snapshot,
-            state: "ROUND_ENDED",
-            roundid: event.roundid,
-            board: event.board,
-            turn: null,
-            roundstate: "COMPLETED",
-            winner: event.winner,
-            draw: event.draw,
-        };
-    }
-
-    if (event.type === "PLAY_AGAIN_VOTE" || event.type === "END_GAME_VOTE") {
-        return {
-            ...snapshot,
-            players: snapshot.players.map((player) =>
-                player.playerid === event.playerid
-                    ? event.type === "PLAY_AGAIN_VOTE"
-                        ? { ...player, playagainvote: event.voted }
-                        : { ...player, endgamevote: event.voted }
-                    : player,
-            ),
-        };
-    }
-
-    return snapshot;
-}
 
 function App() {
     const api = useApi();
@@ -247,10 +125,7 @@ function App() {
             return;
         }
         countedRoundsRef.current.add(roundId);
-        const nextScores = {
-            ...scoresRef.current,
-            [winner]: scoresRef.current[winner] + 1,
-        };
+        const nextScores = addRoundWin(scoresRef.current, winner);
         scoresRef.current = nextScores;
         setScores(nextScores);
     };
@@ -336,17 +211,8 @@ function App() {
             const snapshot = await api.voteEndLobby(lobbyCode, playerid);
             applySnapshot(lobbyCode, snapshot);
 
-            try {
-                await api.leaveLobby(lobbyCode, playerid);
-            } catch (error) {
-                if (!(error instanceof ApiError) || error.status !== 404) {
-                    throw error;
-                }
-            }
-
-            await connectionRef.current?.disconnect();
+            await leaveLobbySession(api, activeLobby, connectionRef.current);
             connectionRef.current = null;
-            clearLobbySession();
             setActiveLobby(null);
             setScreen("menu");
             setFinalScores(scoresRef.current);
@@ -368,14 +234,13 @@ function App() {
         closingLobbyRef.current = lobbyCode;
         setPendingMessage("Closing lobby...");
 
-        const playerid = getSavedPlayerId();
-        if (playerid) {
-            await api.leaveLobby(lobbyCode, playerid).catch(() => {});
-        }
-
-        await connectionRef.current?.disconnect().catch(() => {});
+        await closeLobbySessionAction(
+            api,
+            lobbyCode,
+            getSavedPlayerId(),
+            connectionRef.current,
+        );
         connectionRef.current = null;
-        if (getSavedLobbyCode() === lobbyCode) clearLobbySession();
         setActiveLobby((current) =>
             current?.lobbyCode === lobbyCode ? null : current,
         );
@@ -401,72 +266,36 @@ function App() {
             return;
         }
 
-        let createdLobbyCode: string | null = null;
-        let newConnection: LobbyConnection | null = null;
         setPendingMessage(
             mode === "createLobby" ? "Creating lobby..." : "Joining lobby...",
         );
 
         try {
-            const previousLobbyCode = getSavedLobbyCode();
-            const previousPlayerId = getSavedPlayerId();
-            if (previousLobbyCode && previousPlayerId) {
-                try {
-                    await api.leaveLobby(previousLobbyCode, previousPlayerId);
-                } catch (error) {
-                    if (!(error instanceof ApiError) || error.status !== 404) {
-                        throw error;
-                    }
-                }
-                clearLobbySession();
-            }
-
-            await api.createPlayer(playerid);
-            savePlayerId(playerid);
-
-            let targetLobbyCode = lobbyCode;
-            if (mode === "createLobby") {
-                const createdLobby = await api.createLobby(playerid);
-                targetLobbyCode = createdLobby.lobbycode;
-                createdLobbyCode = targetLobbyCode;
-            }
-
-            newConnection = await connectToLobby(targetLobbyCode, {
-                onEvent: handleLobbyEvent,
-                onError: (error) => setToast(error.message),
+            const { session, connection } = await enterLobbySession({
+                mode,
+                playerid,
+                lobbyCode,
+                api,
+                handlers: {
+                    onEvent: handleLobbyEvent,
+                    onError: (error) => setToast(error.message),
+                },
             });
 
-            const joinedLobby = await api.joinLobby(targetLobbyCode, playerid);
-            const session: LobbySession = {
-                lobbyCode: targetLobbyCode,
-                playerid,
-                role: joinedLobby.role,
-                snapshot: joinedLobby.snapshot,
-                lastEvent: null,
-                isClosed: joinedLobby.snapshot.state === "CLOSED",
-            };
-
-            connectionRef.current = newConnection;
+            connectionRef.current = connection;
             closingLobbyRef.current = null;
             countedRoundsRef.current.clear();
             scoresRef.current = { X: 0, O: 0 };
             setScores({ X: 0, O: 0 });
-            saveLobbySession(targetLobbyCode, playerid);
             setActiveLobby(session);
             setFinalScores(null);
             setPlayerName(playerid);
             setScreen("lobby");
 
-            if (joinedLobby.role === "SPECTATOR") {
+            if (session.role === "SPECTATOR") {
                 setToast("The lobby is full. You joined as a spectator.");
             }
         } catch (error) {
-            await newConnection?.disconnect().catch(() => {});
-            if (createdLobbyCode) {
-                await api
-                    .leaveLobby(createdLobbyCode, playerid)
-                    .catch(() => {});
-            }
             setToast(
                 error instanceof Error
                     ? error.message
@@ -486,19 +315,8 @@ function App() {
         closingLobbyRef.current = activeLobby.lobbyCode;
         setPendingMessage("Leaving lobby...");
         try {
-            try {
-                await api.leaveLobby(
-                    activeLobby.lobbyCode,
-                    activeLobby.playerid,
-                );
-            } catch (error) {
-                const lobbyAlreadyClosed =
-                    error instanceof ApiError && error.status === 404;
-                if (!activeLobby.isClosed && !lobbyAlreadyClosed) throw error;
-            }
-            await connectionRef.current?.disconnect();
+            await leaveLobbySession(api, activeLobby, connectionRef.current);
             connectionRef.current = null;
-            clearLobbySession();
             setActiveLobby(null);
             setScreen("menu");
             setFinalScores(scoresRef.current);
