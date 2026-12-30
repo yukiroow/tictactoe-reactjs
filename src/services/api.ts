@@ -14,7 +14,7 @@ type ApiRequest = ReturnType<typeof useApiRequest>;
 const DEFAULT_PAGE_SIZE = 10;
 
 export type ApiService = {
-    checkHealth: () => Promise<{ msg: string }>;
+    checkHealth: () => Promise<{ status: string }>;
     createPlayer: (username: string) => Promise<void>;
     createLobby: (playerid: string) => Promise<CreateLobbyResponse>;
     joinLobby: (
@@ -77,7 +77,7 @@ function createApiService(request: ApiRequest): ApiService {
         return request<T>(`${path}?${params}`);
     }
 
-    function checkHealth(): Promise<{ msg: string }> {
+    function checkHealth(): Promise<{ status: string }> {
         return request("/health");
     }
 
