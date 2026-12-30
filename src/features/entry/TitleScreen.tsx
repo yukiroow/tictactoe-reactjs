@@ -17,9 +17,9 @@ export function TitleScreen() {
                     <span key={index}>tic tac toe tic tac toe</span>
                 ))}
             </div>
-            <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-6 px-8 sm:px-16">
+            <div className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-6 px-8 sm:px-16">
                 <div
-                    className="title-logo w-full max-w-80"
+                    className="title-logo w-full max-w-[40rem]"
                     role="img"
                     aria-label="Tic Tac Toe"
                 />
