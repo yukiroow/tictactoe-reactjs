@@ -540,6 +540,11 @@ function App() {
     const localPlayer = activeLobby?.snapshot.players.find(
         (player) => player.playerid === activeLobby.playerid,
     );
+    const opponentPlayer = activeLobby?.snapshot.players.find(
+        (player) =>
+            player.role === "PLAYER" &&
+            player.playerid !== activeLobby.playerid,
+    );
     const currentTurnIsMine =
         localPlayer?.role === "PLAYER" &&
         localPlayer.symbol !== null &&
@@ -749,13 +754,19 @@ function App() {
                                             : `${activeLobby.snapshot.winner} wins this round.`
                                         : localPlayer?.ready
                                           ? "You are ready. Waiting for the other player."
+                                          : opponentPlayer?.ready
+                                            ? activeLobby.role === "PLAYER"
+                                                ? `${opponentPlayer.playerid} is ready. Ready when you are.`
+                                                : `${opponentPlayer.playerid} is ready. Waiting for the other player.`
                                           : activeLobby.snapshot.players.filter(
                                                 (player) =>
                                                     player.role === "PLAYER",
                                             ).length < 2
                                             ? (activeLobby.lastEvent ??
                                               "Waiting for the other player.")
-                                            : "Both players are here. Ready when you are."}
+                                            : activeLobby.role === "PLAYER"
+                                              ? "Both players are here. Ready when you are."
+                                              : "Both players are here. Waiting for them to ready up."}
                             </p>
                         </div>
                         {activeLobby.snapshot.state !== "CLOSED" && (
@@ -800,37 +811,52 @@ function App() {
                                 {activeLobby.role === "PLAYER" &&
                                     activeLobby.snapshot.state ===
                                         "ROUND_ENDED" && (
-                                        <div className="flex w-full flex-col gap-3 sm:flex-row">
-                                            <button
-                                                className="menu-button h-16 w-full"
-                                                disabled={
-                                                    Boolean(pendingMessage) ||
-                                                    Boolean(
-                                                        localPlayer?.playagainvote,
-                                                    )
-                                                }
-                                                onClick={votePlayAgain}
-                                                type="button"
-                                            >
-                                                {localPlayer?.playagainvote
-                                                    ? "Rematch vote sent"
-                                                    : "Play Again"}
-                                            </button>
-                                            <button
-                                                className="menu-button h-16 w-full"
-                                                disabled={
-                                                    Boolean(pendingMessage) ||
-                                                    Boolean(
-                                                        localPlayer?.endgamevote,
-                                                    )
-                                                }
-                                                onClick={voteEndLobby}
-                                                type="button"
-                                            >
-                                                {localPlayer?.endgamevote
-                                                    ? "End vote sent"
-                                                    : "End Lobby"}
-                                            </button>
+                                        <div className="flex w-full flex-col gap-2">
+                                            {(opponentPlayer?.playagainvote ||
+                                                localPlayer?.playagainvote) && (
+                                                <p
+                                                    aria-live="polite"
+                                                    className="text-center text-[1.4rem]"
+                                                >
+                                                    {opponentPlayer?.playagainvote
+                                                        ? `${opponentPlayer.playerid} voted to play again.`
+                                                        : `Your rematch vote is sent. Waiting for ${opponentPlayer?.playerid ?? "the other player"}.`}
+                                                </p>
+                                            )}
+                                            <div className="flex w-full flex-col gap-3 sm:flex-row">
+                                                <button
+                                                    className="menu-button h-16 w-full"
+                                                    disabled={
+                                                        Boolean(pendingMessage) ||
+                                                        Boolean(
+                                                            localPlayer?.playagainvote,
+                                                        )
+                                                    }
+                                                    onClick={votePlayAgain}
+                                                    type="button"
+                                                >
+                                                    {localPlayer?.playagainvote
+                                                        ? "Rematch vote sent"
+                                                        : opponentPlayer?.playagainvote
+                                                          ? "Accept Rematch"
+                                                          : "Play Again"}
+                                                </button>
+                                                <button
+                                                    className="menu-button h-16 w-full"
+                                                    disabled={
+                                                        Boolean(pendingMessage) ||
+                                                        Boolean(
+                                                            localPlayer?.endgamevote,
+                                                        )
+                                                    }
+                                                    onClick={voteEndLobby}
+                                                    type="button"
+                                                >
+                                                    {localPlayer?.endgamevote
+                                                        ? "End vote sent"
+                                                        : "End Lobby"}
+                                                </button>
+                                            </div>
                                         </div>
                                     )}
                             </>
