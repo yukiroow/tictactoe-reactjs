@@ -1,17 +1,68 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ClickableLobbyCode } from "./components/ClickableLobbyCode";
+import { LobbyCodeInput } from "./components/LobbyCodeInput";
 import { Modal } from "./components/Modal";
+import { Spinner } from "./components/Spinner";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
 import { Toast } from "./components/Toast";
-import type { Theme, Screen } from "./types/Screen";
+import { ApiError } from "./hooks/useApiRequest";
+import { useApi } from "./services/api";
+import type { LobbyConnection } from "./services/lobbySocket";
+import { connectToLobby } from "./services/lobbySocket";
+import type { LobbyEvent } from "./types/Game";
+import type { LobbySession } from "./types/Session";
+import type { Screen, Theme } from "./types/Screen";
 import { getSavedTheme } from "./util/themeUtil";
+import {
+    clearLobbySession,
+    getSavedLobbyCode,
+    getSavedPlayerId,
+    saveLobbySession,
+    savePlayerId,
+} from "./util/sessionStorage";
 import "./styles/background.css";
+import "./styles/lobby.css";
 import "./styles/title.css";
 
+type EntryMode = "createLobby" | "joinLobby";
+
+const reservedUsernames = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
+
+function normalizeUsername(value: string): string | null {
+    const username = value.trim().toLowerCase();
+    if (
+        !/^[a-z0-9_-]{1,64}$/.test(username) ||
+        reservedUsernames.test(username)
+    ) {
+        return null;
+    }
+    return username;
+}
+
+function getLobbyEventMessage(event: LobbyEvent): string | null {
+    if (event.type === "PLAYER_JOINED") {
+        return event.role === "SPECTATOR"
+            ? `${event.playerid} joined as a spectator.`
+            : "The other player joined the lobby.";
+    }
+    if (event.type === "LOBBY_CLOSED") return "The lobby has been closed.";
+    return null;
+}
+
 function App() {
+    const api = useApi();
     const [screen, setScreen] = useState<Screen>("title");
     const [theme, setTheme] = useState<Theme>(getSavedTheme);
+    const [playerName, setPlayerName] = useState(getSavedPlayerId);
+    const [lobbyCodeInput, setLobbyCodeInput] = useState<string[]>(
+        Array(6).fill(""),
+    );
+    const [activeLobby, setActiveLobby] = useState<LobbySession | null>(null);
     const [isHelpOpen, setIsHelpOpen] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
+    const [pendingMessage, setPendingMessage] = useState<string | null>(null);
+    const connectionRef = useRef<LobbyConnection | null>(null);
+    const closingLobbyRef = useRef<string | null>(null);
 
     useEffect(() => {
         document.documentElement.dataset.theme = theme;
@@ -19,26 +70,208 @@ function App() {
     }, [theme]);
 
     useEffect(() => {
-        const startFromKeyboard = (event: KeyboardEvent) => {
-            if (isHelpOpen) return;
+        const handleKeyboard = (event: KeyboardEvent) => {
+            if (isHelpOpen || pendingMessage) return;
 
             if (screen === "title" && event.key === "Enter") {
                 setScreen("menu");
             } else if (screen === "menu" && event.key === "Escape") {
                 setScreen("title");
+            } else if (
+                (screen === "createLobby" || screen === "joinLobby") &&
+                event.key === "Escape"
+            ) {
+                setScreen("menu");
             }
         };
 
-        window.addEventListener("keydown", startFromKeyboard);
+        window.addEventListener("keydown", handleKeyboard);
+        return () => window.removeEventListener("keydown", handleKeyboard);
+    }, [isHelpOpen, pendingMessage, screen]);
 
+    useEffect(() => {
         return () => {
-            window.removeEventListener("keydown", startFromKeyboard);
+            void connectionRef.current?.disconnect();
         };
-    }, [isHelpOpen, screen]);
+    }, []);
 
-    const showNextPhaseNotice = () => {
-        setToast("Lobby and history screens are coming in the next phase.");
+    const handleLobbyEvent = (event: LobbyEvent) => {
+        const message = getLobbyEventMessage(event);
+        if (
+            event.type === "LOBBY_CLOSED" &&
+            closingLobbyRef.current !== event.lobbycode
+        ) {
+            void closeLobbySession(event.lobbycode);
+        }
+        setActiveLobby((current) => {
+            if (!current || current.lobbyCode !== event.lobbycode)
+                return current;
+            return {
+                ...current,
+                lastEvent: message ?? current.lastEvent,
+                isClosed: event.type === "LOBBY_CLOSED" || current.isClosed,
+            };
+        });
     };
+
+    const closeLobbySession = async (lobbyCode: string) => {
+        if (closingLobbyRef.current === lobbyCode) return;
+        closingLobbyRef.current = lobbyCode;
+        setPendingMessage("Closing lobby...");
+
+        const playerid = getSavedPlayerId();
+        if (playerid) {
+            await api.leaveLobby(lobbyCode, playerid).catch(() => {});
+        }
+
+        await connectionRef.current?.disconnect().catch(() => {});
+        connectionRef.current = null;
+        if (getSavedLobbyCode() === lobbyCode) clearLobbySession();
+        setActiveLobby((current) =>
+            current?.lobbyCode === lobbyCode ? null : current,
+        );
+        setScreen((current) => (current === "lobby" ? "menu" : current));
+        setPendingMessage(null);
+        setToast("The lobby has been closed.");
+    };
+
+    const enterLobby = async (mode: EntryMode) => {
+        const playerid = normalizeUsername(playerName);
+        if (!playerid) {
+            setToast(
+                "Use 1–64 letters, numbers, underscores, or hyphens for your name.",
+            );
+            return;
+        }
+
+        const lobbyCode =
+            mode === "joinLobby" ? lobbyCodeInput.join("").trim() : "";
+        if (mode === "joinLobby" && !/^[A-Za-z0-9]{6}$/.test(lobbyCode)) {
+            setToast("Enter a six-character lobby code.");
+            return;
+        }
+
+        let createdLobbyCode: string | null = null;
+        let newConnection: LobbyConnection | null = null;
+        setPendingMessage(
+            mode === "createLobby" ? "Creating lobby..." : "Joining lobby...",
+        );
+
+        try {
+            const previousLobbyCode = getSavedLobbyCode();
+            const previousPlayerId = getSavedPlayerId();
+            if (previousLobbyCode && previousPlayerId) {
+                try {
+                    await api.leaveLobby(previousLobbyCode, previousPlayerId);
+                } catch (error) {
+                    if (!(error instanceof ApiError) || error.status !== 404) {
+                        throw error;
+                    }
+                }
+                clearLobbySession();
+            }
+
+            await api.createPlayer(playerid);
+            savePlayerId(playerid);
+
+            let targetLobbyCode = lobbyCode;
+            if (mode === "createLobby") {
+                const createdLobby = await api.createLobby(playerid);
+                targetLobbyCode = createdLobby.lobbycode;
+                createdLobbyCode = targetLobbyCode;
+            }
+
+            newConnection = await connectToLobby(targetLobbyCode, {
+                onEvent: handleLobbyEvent,
+                onError: (error) => setToast(error.message),
+            });
+
+            const joinedLobby = await api.joinLobby(targetLobbyCode, playerid);
+            const session: LobbySession = {
+                lobbyCode: targetLobbyCode,
+                playerid,
+                role: joinedLobby.role,
+                snapshot: joinedLobby.snapshot,
+                lastEvent: null,
+                isClosed: joinedLobby.snapshot.state === "CLOSED",
+            };
+
+            connectionRef.current = newConnection;
+            closingLobbyRef.current = null;
+            saveLobbySession(targetLobbyCode, playerid);
+            setActiveLobby(session);
+            setPlayerName(playerid);
+            setScreen("lobby");
+
+            if (joinedLobby.role === "SPECTATOR") {
+                setToast("The lobby is full. You joined as a spectator.");
+            }
+        } catch (error) {
+            await newConnection?.disconnect().catch(() => {});
+            if (createdLobbyCode) {
+                await api
+                    .leaveLobby(createdLobbyCode, playerid)
+                    .catch(() => {});
+            }
+            setToast(
+                error instanceof Error
+                    ? error.message
+                    : "Could not join the lobby. Please try again.",
+            );
+        } finally {
+            setPendingMessage(null);
+        }
+    };
+
+    const leaveLobby = async () => {
+        if (!activeLobby) {
+            setScreen("menu");
+            return;
+        }
+
+        closingLobbyRef.current = activeLobby.lobbyCode;
+        setPendingMessage("Leaving lobby...");
+        try {
+            try {
+                await api.leaveLobby(
+                    activeLobby.lobbyCode,
+                    activeLobby.playerid,
+                );
+            } catch (error) {
+                const lobbyAlreadyClosed =
+                    error instanceof ApiError && error.status === 404;
+                if (!activeLobby.isClosed && !lobbyAlreadyClosed) throw error;
+            }
+            await connectionRef.current?.disconnect();
+            connectionRef.current = null;
+            clearLobbySession();
+            setActiveLobby(null);
+            setScreen("menu");
+            setToast("You left the lobby.");
+        } catch (error) {
+            if (!activeLobby.isClosed) {
+                closingLobbyRef.current = null;
+            }
+            setToast(
+                error instanceof Error
+                    ? error.message
+                    : "Could not leave the lobby. Please try again.",
+            );
+        } finally {
+            setPendingMessage(null);
+        }
+    };
+
+    const submitEntry = (
+        event: FormEvent<HTMLFormElement>,
+        mode: EntryMode,
+    ) => {
+        event.preventDefault();
+        void enterLobby(mode);
+    };
+
+    const showMenu = screen === "menu";
+    const showEntry = screen === "createLobby" || screen === "joinLobby";
 
     return (
         <main
@@ -93,34 +326,42 @@ function App() {
                             </p>
                         </div>
                     </>
-                ) : (
+                ) : showMenu ? (
                     <>
                         <h1 className="text-center font-display text-4xl sm:text-5xl">
                             Main Menu
                         </h1>
                         <div className="flex flex-col">
                             <button
-                                className="h-20 rounded-lg border border-dashed border-transparent bg-transparent font-display text-3xl transition-colors hover:border-(--color-text) focus-visible:border-(--color-move-win) focus-visible:outline-none"
-                                onClick={showNextPhaseNotice}
+                                className="menu-button"
+                                onClick={() => setScreen("createLobby")}
+                                type="button"
                             >
                                 Create Lobby
                             </button>
                             <button
-                                className="h-20 rounded-lg border border-dashed border-transparent bg-transparent font-display text-3xl transition-colors hover:border-(--color-text) focus-visible:border-(--color-move-win) focus-visible:outline-none"
-                                onClick={showNextPhaseNotice}
+                                className="menu-button"
+                                onClick={() => setScreen("joinLobby")}
+                                type="button"
                             >
                                 Join Lobby
                             </button>
                             <button
-                                className="h-20 rounded-lg border border-dashed border-transparent bg-transparent font-display text-3xl transition-colors hover:border-(--color-text) focus-visible:border-(--color-move-win) focus-visible:outline-none"
-                                onClick={showNextPhaseNotice}
+                                className="menu-button"
+                                onClick={() =>
+                                    setToast(
+                                        "History is coming in the next phase.",
+                                    )
+                                }
+                                type="button"
                             >
                                 History
                             </button>
                         </div>
                         <button
-                            className="h-20 w-full rounded-lg border border-dashed border-transparent bg-transparent text-center font-display text-3xl transition-colors hover:border-(--color-text) focus-visible:border-(--color-move-win) focus-visible:outline-none"
+                            className="menu-button h-20 w-full"
                             onClick={() => setIsHelpOpen(true)}
+                            type="button"
                         >
                             How to play
                         </button>
@@ -131,7 +372,113 @@ function App() {
                             XOxO
                         </p>
                     </>
-                )}
+                ) : showEntry ? (
+                    <>
+                        <h1 className="text-center font-display text-4xl sm:text-5xl">
+                            {screen === "createLobby"
+                                ? "Create Lobby"
+                                : "Join Lobby"}
+                        </h1>
+                        <form
+                            className="flex flex-col gap-6"
+                            onSubmit={(event) =>
+                                submitEntry(
+                                    event,
+                                    screen === "createLobby"
+                                        ? "createLobby"
+                                        : "joinLobby",
+                                )
+                            }
+                        >
+                            <label className="flex flex-col gap-2 text-[1.8rem]">
+                                Player name
+                                <input
+                                    autoComplete="username"
+                                    className="w-full rounded-lg border border-dashed border-(--color-text) bg-transparent px-4 py-3 font-sans text-[1.8rem]"
+                                    maxLength={64}
+                                    onChange={(event) =>
+                                        setPlayerName(event.target.value)
+                                    }
+                                    required
+                                    value={playerName}
+                                />
+                            </label>
+                            {screen === "joinLobby" && (
+                                <div className="mt-12 flex flex-col items-center gap-8 max-md:mt-[8vh] max-[480px]:mt-[6vh] max-[480px]:gap-6">
+                                    <h2 className="text-center text-[2.4rem] max-[480px]:text-[2rem]">
+                                        Enter lobby code
+                                    </h2>
+                                    <LobbyCodeInput
+                                        onChange={setLobbyCodeInput}
+                                        value={lobbyCodeInput}
+                                    />
+                                </div>
+                            )}
+                            <button
+                                className="menu-button h-16 w-full"
+                                type="submit"
+                            >
+                                {screen === "createLobby"
+                                    ? "Create Lobby"
+                                    : "Join Lobby"}
+                            </button>
+                        </form>
+                        <button
+                            className="menu-button h-16 w-full"
+                            onClick={() => setScreen("menu")}
+                            type="button"
+                        >
+                            Return to Main Menu
+                        </button>
+                    </>
+                ) : activeLobby ? (
+                    <>
+                        <h1 className="text-center font-display text-4xl sm:text-5xl">
+                            {activeLobby.isClosed ? "Lobby Closed" : "Lobby"}
+                        </h1>
+                        <ClickableLobbyCode
+                            code={activeLobby.lobbyCode}
+                            onCopied={() =>
+                                setToast("Lobby code copied to clipboard.")
+                            }
+                            onCopyError={() =>
+                                setToast("Could not copy the lobby code.")
+                            }
+                        />
+                        <div className="flex flex-col items-center gap-3 text-center">
+                            <p>
+                                You joined as{" "}
+                                {activeLobby.role === "SPECTATOR"
+                                    ? "a spectator"
+                                    : (activeLobby.snapshot.players.find(
+                                          (player) =>
+                                              player.playerid ===
+                                              activeLobby.playerid,
+                                      )?.symbol ?? "a player")}
+                                .
+                            </p>
+                            <p aria-live="polite">
+                                {activeLobby.isClosed
+                                    ? "The lobby has ended."
+                                    : activeLobby.snapshot.players.filter(
+                                            (player) =>
+                                                player.role === "PLAYER",
+                                        ).length < 2
+                                      ? (activeLobby.lastEvent ??
+                                        "Waiting for the other player.")
+                                      : "Both players are here. Ready-up will be available in the next phase."}
+                            </p>
+                        </div>
+                        <button
+                            className="menu-button h-16 w-full"
+                            disabled={Boolean(pendingMessage)}
+                            onClick={() => void leaveLobby()}
+                            type="button"
+                        >
+                            Leave Lobby
+                        </button>
+                    </>
+                ) : null}
             </section>
 
             {isHelpOpen && (
@@ -147,6 +494,7 @@ function App() {
                     onClose={() => setToast(null)}
                 />
             )}
+            {pendingMessage && <Spinner message={pendingMessage} />}
         </main>
     );
 }

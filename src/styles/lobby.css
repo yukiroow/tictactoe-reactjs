@@ -1,0 +1,14 @@
+.lobby-code-input,
+.lobby-code-display {
+    font-family: "Century Gothic", "Segoe UI", sans-serif;
+}
+
+.lobby-code-display {
+    letter-spacing: 0.35em;
+}
+
+@media (max-width: 480px) {
+    .lobby-code-display {
+        letter-spacing: 0.25em;
+    }
+}

@@ -28,6 +28,25 @@
     height: min(78dvh, 52rem);
 }
 
+.menu-button {
+    min-height: 8rem;
+    border: 1px dashed transparent;
+    border-radius: 0.8rem;
+    background: transparent;
+    font-family: "Give You Glory", cursive;
+    font-size: 2.5rem;
+    transition: border-color 200ms ease;
+}
+
+.menu-button:hover {
+    border-color: var(--color-text);
+}
+
+.menu-button:focus-visible {
+    border-color: var(--color-move-win);
+    outline: none;
+}
+
 .title-logo {
     aspect-ratio: 32 / 15;
     background-color: var(--color-text);
