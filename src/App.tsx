@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ClickableLobbyCode } from "./components/ClickableLobbyCode";
 import { FinalScoreModal } from "./components/FinalScoreModal";
 import { GameBoard } from "./components/GameBoard";
+import { HistoryPage } from "./components/HistoryPage";
 import { LobbyCodeInput } from "./components/LobbyCodeInput";
 import { Modal } from "./components/Modal";
 import { Scoreboard } from "./components/Scoreboard";
@@ -199,7 +200,9 @@ function App() {
             } else if (screen === "menu" && event.key === "Escape") {
                 setScreen("title");
             } else if (
-                (screen === "createLobby" || screen === "joinLobby") &&
+                (screen === "createLobby" ||
+                    screen === "joinLobby" ||
+                    screen === "history") &&
                 event.key === "Escape"
             ) {
                 setScreen("menu");
@@ -570,7 +573,7 @@ function App() {
                 aria-label={
                     screen === "title" ? "Start Tic Tac Toe" : undefined
                 }
-                className={`screen-panel relative flex flex-col justify-between gap-8 rounded-lg bg-(--color-panel) ${screen === "title" ? "screen-panel-title items-center overflow-hidden" : "screen-panel-menu p-6 sm:p-8"}`}
+                className={`screen-panel relative flex flex-col justify-between gap-8 rounded-lg bg-(--color-panel) ${screen === "title" ? "screen-panel-title items-center overflow-hidden" : screen === "history" ? "screen-panel-history p-6 sm:p-8" : "screen-panel-menu p-6 sm:p-8"}`}
                 onClick={
                     screen === "title" ? () => setScreen("menu") : undefined
                 }
@@ -629,9 +632,7 @@ function App() {
                             <button
                                 className="menu-button"
                                 onClick={() =>
-                                    setToast(
-                                        "History is coming in the next phase.",
-                                    )
+                                    setScreen("history")
                                 }
                                 type="button"
                             >
@@ -712,6 +713,11 @@ function App() {
                             Return to Main Menu
                         </button>
                     </>
+                ) : screen === "history" ? (
+                    <HistoryPage
+                        api={api}
+                        onClose={() => setScreen("menu")}
+                    />
                 ) : activeLobby ? (
                     <>
                         <h1 className="text-center font-display text-4xl sm:text-5xl">

@@ -1,0 +1,56 @@
+.history-replay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(1rem, 5vw, 4rem);
+    margin: 1rem 0;
+}
+
+.history-replay .game-board {
+    width: min(52%, 24dvh, 20rem);
+    flex: 0 1 auto;
+}
+
+.history-replay-controls {
+    display: grid;
+    justify-items: center;
+    width: 11rem;
+    gap: 1rem;
+}
+
+.history-move-list {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.history-move-list tr[aria-current="step"] {
+    color: var(--color-move-win);
+    font-weight: 700;
+}
+
+.history-move-list th {
+    position: sticky;
+    top: 0;
+    background: var(--color-panel);
+}
+
+@media (max-width: 480px) {
+    .history-replay {
+        flex-direction: column;
+        gap: 1rem;
+        margin: 0;
+    }
+
+    .history-replay .game-board {
+        width: min(70%, 24dvh, 18rem);
+    }
+
+    .history-replay-controls {
+        display: flex;
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.6rem;
+    }
+}
