@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { ApiService } from "../services/api";
-import type { Move } from "../types/Game";
-import { ReplayBoard } from "./ReplayBoard";
-import "../styles/history.css";
+import type { ApiService } from "../../services/api";
+import type { Move } from "../../types/Game";
+import { ReplayBoard } from "../../components/ReplayBoard";
+import "../../styles/history.css";
 
 type HistoryPageProps = {
     api: ApiService;

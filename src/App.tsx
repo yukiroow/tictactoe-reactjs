@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ClickableLobbyCode } from "./components/ClickableLobbyCode";
+import { useEffect, useRef, useState } from "react";
 import { FinalScoreModal } from "./components/FinalScoreModal";
-import { GameBoard } from "./components/GameBoard";
-import { HistoryPage } from "./components/HistoryPage";
-import { LobbyCodeInput } from "./components/LobbyCodeInput";
 import { Modal } from "./components/Modal";
-import { Scoreboard } from "./components/Scoreboard";
 import { Spinner } from "./components/Spinner";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
 import { Toast } from "./components/Toast";
+import { HistoryPage } from "./features/history/HistoryPage";
+import { LobbyEntryForm } from "./features/entry/LobbyEntryForm";
+import { MainMenu } from "./features/entry/MainMenu";
+import { TitleScreen } from "./features/entry/TitleScreen";
+import { LobbyFeature } from "./features/lobby/LobbyFeature";
 import { ApiError } from "./hooks/useApiRequest";
 import { useApi } from "./services/api";
 import type { LobbyConnection } from "./services/lobbySocket";
@@ -58,7 +58,11 @@ function updateSnapshotFromEvent(
     event: LobbyEvent,
 ): LobbySnapshot {
     if (event.type === "PLAYER_JOINED") {
-        if (snapshot.players.some((player) => player.playerid === event.playerid)) {
+        if (
+            snapshot.players.some(
+                (player) => player.playerid === event.playerid,
+            )
+        ) {
             return snapshot;
         }
         return {
@@ -96,8 +100,9 @@ function updateSnapshotFromEvent(
             players: snapshot.players.map((player) => ({
                 ...player,
                 symbol:
-                    event.players.find((roundPlayer) =>
-                        roundPlayer.playerid === player.playerid,
+                    event.players.find(
+                        (roundPlayer) =>
+                            roundPlayer.playerid === player.playerid,
                     )?.symbol ?? null,
             })),
             roundid: event.roundid,
@@ -147,20 +152,6 @@ function updateSnapshotFromEvent(
     }
 
     return snapshot;
-}
-
-function getWinningLine(snapshot: LobbySnapshot): number[] {
-    if (!snapshot.board || !snapshot.winner) return [];
-
-    const lines = [
-        [0, 1, 2], [3, 4, 5], [6, 7, 8],
-        [0, 3, 6], [1, 4, 7], [2, 5, 8],
-        [0, 4, 8], [2, 4, 6],
-    ];
-
-    return lines.find((line) =>
-        line.every((location) => snapshot.board?.[location] === snapshot.winner),
-    ) ?? [];
 }
 
 function App() {
@@ -247,7 +238,12 @@ function App() {
         winner: MoveSymbol | null,
         draw: boolean | null,
     ) => {
-        if (!roundId || !winner || draw || countedRoundsRef.current.has(roundId)) {
+        if (
+            !roundId ||
+            !winner ||
+            draw ||
+            countedRoundsRef.current.has(roundId)
+        ) {
             return;
         }
         countedRoundsRef.current.add(roundId);
@@ -298,11 +294,7 @@ function App() {
     };
 
     const submitMove = async (location: number) => {
-        if (
-            !activeLobby?.snapshot.roundid ||
-            pendingMessage ||
-            isMovePending
-        ) {
+        if (!activeLobby?.snapshot.roundid || pendingMessage || isMovePending) {
             return;
         }
 
@@ -313,12 +305,7 @@ function App() {
         try {
             applySnapshot(
                 lobbyCode,
-                await api.makeMove(
-                    lobbyCode,
-                    playerid,
-                    roundId,
-                    location,
-                ),
+                await api.makeMove(lobbyCode, playerid, roundId, location),
             );
         } catch (error) {
             setToast(
@@ -530,14 +517,6 @@ function App() {
         }
     };
 
-    const submitEntry = (
-        event: FormEvent<HTMLFormElement>,
-        mode: EntryMode,
-    ) => {
-        event.preventDefault();
-        void enterLobby(mode);
-    };
-
     const showMenu = screen === "menu";
     const showEntry = screen === "createLobby" || screen === "joinLobby";
     const localPlayer = activeLobby?.snapshot.players.find(
@@ -548,14 +527,6 @@ function App() {
             player.role === "PLAYER" &&
             player.playerid !== activeLobby.playerid,
     );
-    const currentTurnIsMine =
-        localPlayer?.role === "PLAYER" &&
-        localPlayer.symbol !== null &&
-        activeLobby?.snapshot.turn === localPlayer.symbol;
-    const winningLine = activeLobby
-        ? getWinningLine(activeLobby.snapshot)
-        : [];
-
     return (
         <main
             className={`ambient-background ${screen === "title" ? "ambient-grid-start" : "ambient-grid-menu"} relative flex min-h-dvh items-center justify-center overflow-x-hidden px-3 py-12 text-[1.6rem]`}
@@ -591,301 +562,57 @@ function App() {
                 tabIndex={screen === "title" ? 0 : undefined}
             >
                 {screen === "title" ? (
-                    <>
-                        <div
-                            className="title-marquee title-marquee-left"
-                            aria-hidden="true"
-                        >
-                            {Array.from({ length: 4 }, (_, index) => (
-                                <span key={index}>tic tac toe tic tac toe</span>
-                            ))}
-                        </div>
-                        <div
-                            className="title-marquee title-marquee-right"
-                            aria-hidden="true"
-                        >
-                            {Array.from({ length: 4 }, (_, index) => (
-                                <span key={index}>tic tac toe tic tac toe</span>
-                            ))}
-                        </div>
-                        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-6 px-8 sm:px-16">
-                            <div
-                                className="title-logo w-full max-w-80"
-                                role="img"
-                                aria-label="Tic Tac Toe"
-                            />
-                            <p className="text-center text-[1.5rem]">
-                                Tap or press Enter to start
-                            </p>
-                        </div>
-                    </>
+                    <TitleScreen />
                 ) : showMenu ? (
-                    <>
-                        <h1 className="text-center font-display text-4xl sm:text-5xl">
-                            Main Menu
-                        </h1>
-                        <div className="flex flex-col">
-                            <button
-                                className="menu-button"
-                                onClick={() => setScreen("createLobby")}
-                                type="button"
-                            >
-                                Create Lobby
-                            </button>
-                            <button
-                                className="menu-button"
-                                onClick={() => setScreen("joinLobby")}
-                                type="button"
-                            >
-                                Join Lobby
-                            </button>
-                            <button
-                                className="menu-button"
-                                onClick={() =>
-                                    setScreen("history")
-                                }
-                                type="button"
-                            >
-                                History
-                            </button>
-                        </div>
-                        <button
-                            className="menu-button h-20 w-full"
-                            onClick={() => setIsHelpOpen(true)}
-                            type="button"
-                        >
-                            How to play
-                        </button>
-                        <p
-                            aria-hidden="true"
-                            className="pointer-events-none absolute bottom-2 right-3 font-display text-3xl text-(--color-grid)"
-                        >
-                            XOxO
-                        </p>
-                    </>
-                ) : showEntry ? (
-                    <>
-                        <h1 className="text-center font-display text-4xl sm:text-5xl">
-                            {screen === "createLobby"
-                                ? "Create Lobby"
-                                : "Join Lobby"}
-                        </h1>
-                        <form
-                            autoComplete="off"
-                            className="flex flex-col gap-6"
-                            onSubmit={(event) =>
-                                submitEntry(
-                                    event,
-                                    screen === "createLobby"
-                                        ? "createLobby"
-                                        : "joinLobby",
-                                )
-                            }
-                        >
-                            <label className="flex flex-col gap-2 text-[1.8rem]">
-                                Player name
-                                <input
-                                    autoComplete="off"
-                                    className="w-full rounded-lg border border-dashed border-(--color-text) bg-transparent px-4 py-3 font-sans text-[1.8rem]"
-                                    maxLength={64}
-                                    onChange={(event) =>
-                                        setPlayerName(event.target.value)
-                                    }
-                                    required
-                                    value={playerName}
-                                />
-                            </label>
-                            {screen === "joinLobby" && (
-                                <div className="mt-12 flex flex-col items-center gap-8 max-md:mt-[8vh] max-[480px]:mt-[6vh] max-[480px]:gap-6">
-                                    <h2 className="text-center text-[2.4rem] max-[480px]:text-[2rem]">
-                                        Enter lobby code
-                                    </h2>
-                                    <LobbyCodeInput
-                                        onChange={setLobbyCodeInput}
-                                        value={lobbyCodeInput}
-                                    />
-                                </div>
-                            )}
-                            <button
-                                className="menu-button h-16 w-full"
-                                type="submit"
-                            >
-                                {screen === "createLobby"
-                                    ? "Create Lobby"
-                                    : "Join Lobby"}
-                            </button>
-                        </form>
-                        <button
-                            className="menu-button h-16 w-full"
-                            onClick={() => setScreen("menu")}
-                            type="button"
-                        >
-                            Return to Main Menu
-                        </button>
-                    </>
-                ) : screen === "history" ? (
-                    <HistoryPage
-                        api={api}
-                        onClose={() => setScreen("menu")}
+                    <MainMenu
+                        onCreateLobby={() => setScreen("createLobby")}
+                        onHistory={() => setScreen("history")}
+                        onHelp={() => setIsHelpOpen(true)}
+                        onJoinLobby={() => setScreen("joinLobby")}
                     />
+                ) : showEntry ? (
+                    <LobbyEntryForm
+                        lobbyCode={lobbyCodeInput}
+                        mode={
+                            screen === "createLobby"
+                                ? "createLobby"
+                                : "joinLobby"
+                        }
+                        onLobbyCodeChange={setLobbyCodeInput}
+                        onPlayerNameChange={setPlayerName}
+                        onReturn={() => setScreen("menu")}
+                        onSubmit={enterLobby}
+                        playerName={playerName}
+                    />
+                ) : screen === "history" ? (
+                    <HistoryPage api={api} onClose={() => setScreen("menu")} />
                 ) : activeLobby ? (
-                    <>
-                        <h1 className="text-center font-display text-4xl sm:text-5xl">
-                            {activeLobby.isClosed ||
-                            activeLobby.snapshot.state === "CLOSED"
-                                ? "Lobby Closed"
-                                : "Lobby"}
-                        </h1>
-                        <ClickableLobbyCode
-                            code={activeLobby.lobbyCode}
-                            onCopied={() =>
-                                setToast("Lobby code copied to clipboard.")
-                            }
-                            onCopyError={() =>
-                                setToast("Could not copy the lobby code.")
-                            }
-                        />
-                        <div className="flex flex-col items-center gap-3 text-center">
-                            <p>
-                                You joined as{" "}
-                                {activeLobby.role === "SPECTATOR"
-                                    ? "a spectator"
-                                    : (localPlayer?.symbol ?? "a player")}
-                                .
-                            </p>
-                            <p aria-live="polite">
-                                {activeLobby.isClosed ||
-                                activeLobby.snapshot.state === "CLOSED"
-                                    ? "The lobby has ended."
-                                    : activeLobby.snapshot.state === "PLAYING"
-                                      ? currentTurnIsMine
-                                          ? "Your turn."
-                                          : activeLobby.snapshot.turn
-                                            ? `${activeLobby.snapshot.turn}'s turn.`
-                                            : "Round complete."
-                                      : activeLobby.snapshot.state ===
-                                          "ROUND_ENDED"
-                                        ? activeLobby.snapshot.draw
-                                            ? "The round is a draw."
-                                            : `${activeLobby.snapshot.winner} wins this round.`
-                                        : localPlayer?.ready
-                                          ? "You are ready. Waiting for the other player."
-                                          : opponentPlayer?.ready
-                                            ? activeLobby.role === "PLAYER"
-                                                ? `${opponentPlayer.playerid} is ready. Ready when you are.`
-                                                : `${opponentPlayer.playerid} is ready. Waiting for the other player.`
-                                          : activeLobby.snapshot.players.filter(
-                                                (player) =>
-                                                    player.role === "PLAYER",
-                                            ).length < 2
-                                            ? (activeLobby.lastEvent ??
-                                              "Waiting for the other player.")
-                                            : activeLobby.role === "PLAYER"
-                                              ? "Both players are here. Ready when you are."
-                                              : "Both players are here. Waiting for them to ready up."}
-                            </p>
-                        </div>
-                        {activeLobby.snapshot.state !== "CLOSED" && (
-                            <>
-                                {activeLobby.snapshot.board && (
-                                    <>
-                                        <Scoreboard
-                                            scores={scores}
-                                            yourSymbol={
-                                                localPlayer?.symbol ?? null
-                                            }
-                                        />
-                                        <GameBoard
-                                            board={activeLobby.snapshot.board}
-                                            disabled={
-                                                activeLobby.role !== "PLAYER" ||
-                                                activeLobby.snapshot.roundstate !==
-                                                    "ACTIVE" ||
-                                                !currentTurnIsMine ||
-                                                isMovePending ||
-                                                Boolean(pendingMessage)
-                                            }
-                                            onMove={submitMove}
-                                            yourSymbol={localPlayer?.symbol ?? null}
-                                            winningLine={winningLine}
-                                        />
-                                    </>
-                                )}
-                                {activeLobby.role === "PLAYER" &&
-                                    (activeLobby.snapshot.state === "WAITING" ||
-                                        activeLobby.snapshot.state === "READY") &&
-                                    !localPlayer?.ready && (
-                                        <button
-                                            className="menu-button h-16 w-full"
-                                            disabled={Boolean(pendingMessage)}
-                                            onClick={readyToPlay}
-                                            type="button"
-                                        >
-                                            Ready to Play
-                                        </button>
-                                    )}
-                                {activeLobby.role === "PLAYER" &&
-                                    activeLobby.snapshot.state ===
-                                        "ROUND_ENDED" && (
-                                        <div className="flex w-full flex-col gap-2">
-                                            {(opponentPlayer?.playagainvote ||
-                                                localPlayer?.playagainvote) && (
-                                                <p
-                                                    aria-live="polite"
-                                                    className="text-center text-[1.4rem]"
-                                                >
-                                                    {opponentPlayer?.playagainvote
-                                                        ? `${opponentPlayer.playerid} voted to play again.`
-                                                        : `Your rematch vote is sent. Waiting for ${opponentPlayer?.playerid ?? "the other player"}.`}
-                                                </p>
-                                            )}
-                                            <div className="flex w-full flex-col gap-3 sm:flex-row">
-                                                <button
-                                                    className="menu-button h-16 w-full"
-                                                    disabled={
-                                                        Boolean(pendingMessage) ||
-                                                        Boolean(
-                                                            localPlayer?.playagainvote,
-                                                        )
-                                                    }
-                                                    onClick={votePlayAgain}
-                                                    type="button"
-                                                >
-                                                    {localPlayer?.playagainvote
-                                                        ? "Rematch vote sent"
-                                                        : opponentPlayer?.playagainvote
-                                                          ? "Accept Rematch"
-                                                          : "Play Again"}
-                                                </button>
-                                                <button
-                                                    className="menu-button h-16 w-full"
-                                                    disabled={
-                                                        Boolean(pendingMessage) ||
-                                                        Boolean(
-                                                            localPlayer?.endgamevote,
-                                                        )
-                                                    }
-                                                    onClick={voteEndLobby}
-                                                    type="button"
-                                                >
-                                                    {localPlayer?.endgamevote
-                                                        ? "End vote sent"
-                                                        : "End Lobby"}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )}
-                            </>
+                    <LobbyFeature
+                        isMovePending={isMovePending}
+                        lobby={activeLobby}
+                        onCopy={() =>
+                            setToast("Lobby code copied to clipboard.")
+                        }
+                        onCopyError={() =>
+                            setToast("Could not copy the lobby code.")
+                        }
+                        onEndLobby={voteEndLobby}
+                        onLeave={() => void leaveLobby()}
+                        onMove={submitMove}
+                        onPlayAgain={votePlayAgain}
+                        onReady={readyToPlay}
+                        opponentPlayerId={opponentPlayer?.playerid ?? null}
+                        opponentReady={Boolean(opponentPlayer?.ready)}
+                        opponentVotedToPlayAgain={Boolean(
+                            opponentPlayer?.playagainvote,
                         )}
-                        <button
-                            className="menu-button leave-lobby-button h-16 w-full"
-                            disabled={Boolean(pendingMessage)}
-                            onClick={() => void leaveLobby()}
-                            type="button"
-                        >
-                            Leave Lobby
-                        </button>
-                    </>
+                        pendingMessage={pendingMessage}
+                        playerVotedToEnd={Boolean(localPlayer?.endgamevote)}
+                        playerVotedToPlayAgain={Boolean(
+                            localPlayer?.playagainvote,
+                        )}
+                        scores={scores}
+                    />
                 ) : null}
             </section>
 
