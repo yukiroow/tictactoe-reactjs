@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FinalScoreModal } from "./components/FinalScoreModal";
+import { LeaveLobbyModal } from "./components/LeaveLobbyModal";
 import { Modal } from "./components/Modal";
 import { Spinner } from "./components/Spinner";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
@@ -48,6 +49,7 @@ function App() {
         O: number;
     } | null>(null);
     const [isHelpOpen, setIsHelpOpen] = useState(false);
+    const [isLeaveLobbyModalOpen, setIsLeaveLobbyModalOpen] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
     const [pendingMessage, setPendingMessage] = useState<string | null>(null);
     const [isMovePending, setIsMovePending] = useState(false);
@@ -55,6 +57,10 @@ function App() {
     const closingLobbyRef = useRef<string | null>(null);
     const countedRoundsRef = useRef(new Set<string>());
     const scoresRef = useRef({ X: 0, O: 0 });
+
+    const cancelLeaveLobbyModal = useCallback(() => {
+        setIsLeaveLobbyModalOpen(false);
+    }, []);
 
     useEffect(() => {
         document.documentElement.dataset.theme = theme;
@@ -388,7 +394,7 @@ function App() {
                         onCopyError={() =>
                             setToast("Could not copy the lobby code.")
                         }
-                        onLeave={() => void leaveLobby()}
+                        onLeave={() => setIsLeaveLobbyModalOpen(true)}
                         onMove={submitMove}
                         onPlayAgain={votePlayAgain}
                         onReady={readyToPlay}
@@ -410,6 +416,13 @@ function App() {
                 <Modal
                     title="How to Play"
                     onClose={() => setIsHelpOpen(false)}
+                />
+            )}
+            {isLeaveLobbyModalOpen && activeLobby && (
+                <LeaveLobbyModal
+                    onCancel={cancelLeaveLobbyModal}
+                    onConfirm={() => void leaveLobby()}
+                    role={activeLobby.role}
                 />
             )}
             {finalScores && (
