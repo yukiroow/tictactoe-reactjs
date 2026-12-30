@@ -17,13 +17,25 @@ export function MainMenu({
                 Main Menu
             </h1>
             <div className="flex flex-col">
-                <button className="menu-button" onClick={onCreateLobby} type="button">
+                <button
+                    className="menu-button"
+                    onClick={onCreateLobby}
+                    type="button"
+                >
                     Create Lobby
                 </button>
-                <button className="menu-button" onClick={onJoinLobby} type="button">
+                <button
+                    className="menu-button"
+                    onClick={onJoinLobby}
+                    type="button"
+                >
                     Join Lobby
                 </button>
-                <button className="menu-button" onClick={onHistory} type="button">
+                <button
+                    className="menu-button"
+                    onClick={onHistory}
+                    type="button"
+                >
                     History
                 </button>
             </div>

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type KeyboardEvent,
+} from "react";
 import type { ApiService } from "../../services/api";
 import type { Move } from "../../types/Game";
 import { ReplayBoard } from "../../components/ReplayBoard";
@@ -101,7 +107,10 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
                         : await api.getLobbies(page, PAGE_SIZE);
 
                 if (!isCurrentRequest) return;
-                const lastPage = Math.max(1, Math.ceil(response.total / PAGE_SIZE));
+                const lastPage = Math.max(
+                    1,
+                    Math.ceil(response.total / PAGE_SIZE),
+                );
                 if (page > lastPage) {
                     setPage(lastPage);
                     return;
@@ -124,8 +133,8 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
                     total: 0,
                     error:
                         requestError instanceof Error
-                        ? requestError.message
-                        : "Could not load history. Please try again.",
+                            ? requestError.message
+                            : "Could not load history. Please try again.",
                 });
             }
         };
@@ -258,16 +267,25 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
             <section
                 aria-label={heading}
                 aria-live="polite"
-                aria-labelledby={activeTab === "lobbies" ? "history-lobbies-tab" : "history-players-tab"}
+                aria-labelledby={
+                    activeTab === "lobbies"
+                        ? "history-lobbies-tab"
+                        : "history-players-tab"
+                }
                 className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
                 id="history-tab-panel"
                 role="tabpanel"
             >
                 <h2 className="break-all text-center text-[2rem]">
-                    {selectedRound ?? selectedLobby ?? selectedPlayer ?? heading}
+                    {selectedRound ??
+                        selectedLobby ??
+                        selectedPlayer ??
+                        heading}
                 </h2>
                 {isLoading ? (
-                    <p className="text-center">Loading {heading.toLowerCase()}...</p>
+                    <p className="text-center">
+                        Loading {heading.toLowerCase()}...
+                    </p>
                 ) : error ? (
                     <div className="flex flex-col items-center gap-4 text-center">
                         <p role="alert">{error}</p>
@@ -314,7 +332,8 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
                                                 }
                                                 key={`${move.datesave}-${index}`}
                                                 ref={(row) => {
-                                                    moveRowsRef.current[index] = row;
+                                                    moveRowsRef.current[index] =
+                                                        row;
                                                 }}
                                             >
                                                 <td className="break-all border-b border-dashed border-(--color-grid) p-2">
@@ -336,7 +355,9 @@ export function HistoryPage({ api, onClose }: HistoryPageProps) {
                             </div>
                         </>
                     ) : (
-                        <p className="text-center">No moves were recorded for this round.</p>
+                        <p className="text-center">
+                            No moves were recorded for this round.
+                        </p>
                     )
                 ) : items.length ? (
                     <ol className="m-0 flex list-none flex-col p-0">

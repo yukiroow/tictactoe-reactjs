@@ -9,14 +9,22 @@ type ReplayBoardProps = {
 };
 
 const winningLines = [
-    [0, 1, 2], [3, 4, 5], [6, 7, 8],
-    [0, 3, 6], [1, 4, 7], [2, 5, 8],
-    [0, 4, 8], [2, 4, 6],
+    [0, 1, 2],
+    [3, 4, 5],
+    [6, 7, 8],
+    [0, 3, 6],
+    [1, 4, 7],
+    [2, 5, 8],
+    [0, 4, 8],
+    [2, 4, 6],
 ];
 
 function getResult(board: Board) {
     const winningLine = winningLines.find((line) =>
-        line.every((location) => board[location] !== null && board[location] === board[line[0]]),
+        line.every(
+            (location) =>
+                board[location] !== null && board[location] === board[line[0]],
+        ),
     );
 
     if (winningLine) {
@@ -36,14 +44,11 @@ export function ReplayBoard({ moves, onMoveChange }: ReplayBoardProps) {
     useEffect(() => {
         if (!isPlaying) return;
 
-        const timer = window.setTimeout(
-            () => {
-                const nextMove = currentMove + 1;
-                setCurrentMove(nextMove);
-                onMoveChange(nextMove > 0 ? nextMove - 1 : null);
-            },
-            2000,
-        );
+        const timer = window.setTimeout(() => {
+            const nextMove = currentMove + 1;
+            setCurrentMove(nextMove);
+            onMoveChange(nextMove > 0 ? nextMove - 1 : null);
+        }, 2000);
         return () => window.clearTimeout(timer);
     }, [currentMove, isPlaying, onMoveChange]);
 
@@ -68,7 +73,10 @@ export function ReplayBoard({ moves, onMoveChange }: ReplayBoardProps) {
 
     const step = (amount: number) => {
         setIsPlayingRequested(false);
-        const nextMove = Math.max(0, Math.min(moves.length, currentMove + amount));
+        const nextMove = Math.max(
+            0,
+            Math.min(moves.length, currentMove + amount),
+        );
         setCurrentMove(nextMove);
         onMoveChange(nextMove === 0 ? null : nextMove - 1);
     };
@@ -105,7 +113,11 @@ export function ReplayBoard({ moves, onMoveChange }: ReplayBoardProps) {
                     }
                     type="button"
                 >
-                    {isPlaying ? "Pause" : currentMove >= moves.length ? "Replay" : "Play"}
+                    {isPlaying
+                        ? "Pause"
+                        : currentMove >= moves.length
+                          ? "Replay"
+                          : "Play"}
                 </button>
                 <button
                     className="rounded-lg border border-dashed border-(--color-text) px-4 py-2 disabled:opacity-50"

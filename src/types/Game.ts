@@ -2,11 +2,7 @@ export type MoveSymbol = "X" | "O";
 export type PlayerRole = "PLAYER" | "SPECTATOR";
 export type PlayerSlot = "CREATOR" | "SECOND_PLAYER";
 export type LobbyState =
-    | "WAITING"
-    | "READY"
-    | "PLAYING"
-    | "ROUND_ENDED"
-    | "CLOSED";
+    "WAITING" | "READY" | "PLAYING" | "ROUND_ENDED" | "CLOSED";
 export type RoundState = "ACTIVE" | "COMPLETED";
 export type Cell = MoveSymbol | null;
 export type Board = [Cell, Cell, Cell, Cell, Cell, Cell, Cell, Cell, Cell];

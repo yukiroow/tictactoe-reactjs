@@ -1,12 +1,18 @@
 export function TitleScreen() {
     return (
         <>
-            <div className="title-marquee title-marquee-left" aria-hidden="true">
+            <div
+                className="title-marquee title-marquee-left"
+                aria-hidden="true"
+            >
                 {Array.from({ length: 4 }, (_, index) => (
                     <span key={index}>tic tac toe tic tac toe</span>
                 ))}
             </div>
-            <div className="title-marquee title-marquee-right" aria-hidden="true">
+            <div
+                className="title-marquee title-marquee-right"
+                aria-hidden="true"
+            >
                 {Array.from({ length: 4 }, (_, index) => (
                     <span key={index}>tic tac toe tic tac toe</span>
                 ))}

@@ -47,9 +47,11 @@ export function GameBoard({
             aria-label="Tic Tac Toe board"
             className="game-board"
             role="group"
-            style={{
-                "--hover-mark": `url("${hoverMark}")`,
-            } as CSSProperties}
+            style={
+                {
+                    "--hover-mark": `url("${hoverMark}")`,
+                } as CSSProperties
+            }
         >
             {board.map((mark, location) => {
                 const asset = mark ? markAssets[location][mark] : null;
