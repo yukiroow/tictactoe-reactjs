@@ -62,7 +62,7 @@ npm run preview
 1. A user enters a username. The client normalizes/validates it and calls `POST /game/player`.
 2. Create flow calls `POST /game/lobby`. The response already includes the creator's role, slot, and lobby snapshot. The creator subscribes and installs that response without calling join.
 3. Join flow calls `POST /game/lobby/{lobbycode}/join`, then connects and subscribes using the normalized lobby code and player ID. The server assigns the second player slot to the first new participant and spectator roles to later participants. A creator or existing member cannot join a second time.
-4. Players use REST to ready, submit moves, and vote for a rematch. The backend validates game rules and returns a full snapshot; STOMP broadcasts changes to subscribers.
+4. Players use REST to ready, submit moves, and vote for a rematch. The backend validates game rules and returns a full snapshot; STOMP broadcasts changes to subscribers. Leaving as a player closes the lobby; there is no end-game vote action.
 5. A completed round can be replayed from saved move history. History uses paginated REST endpoints.
 6. Leave requires confirmation. If an API transport/server error or STOMP disconnect is detected during a lobby, the client clears its local lobby session and returns to the menu.
 

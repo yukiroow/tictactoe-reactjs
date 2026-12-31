@@ -44,4 +44,6 @@ npm run preview  # Preview the production build
 - Leaving uses a confirmation dialog. A detected server/API or socket outage clears the local lobby session and returns the client to the menu.
 - History lists recorded players, lobbies, rounds, and moves; replay runs in the browser from the backend move list.
 
+The current local Payara dataset contains 14 lobbies and 67 completed rounds across `yukiro`, `sakana`, `harry`, `jai`, `cazy`, and `katchy`. One closed spectator-test lobby also has an interrupted round record; see the sibling Spring Boot project guide for the exact counts.
+
 The client currently has no automated test suite. Run build and lint before packaging or reviewing changes. See [`docs/PROJECT.md`](docs/PROJECT.md) for route shapes, state/event models, architecture, and known integration limits.
