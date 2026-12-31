@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useModal } from "../hooks/useModal";
 
 type LeaveLobbyModalProps = {
     role: "PLAYER" | "SPECTATOR";
@@ -11,37 +11,12 @@ export function LeaveLobbyModal({
     onCancel,
     onConfirm,
 }: LeaveLobbyModalProps) {
-    const cancelButtonRef = useRef<HTMLButtonElement>(null);
-    const closeTimeoutRef = useRef<number | null>(null);
-    const isClosingRef = useRef(false);
-    const [isClosing, setIsClosing] = useState(false);
+    const { close: closeModal, focusRef: cancelButtonRef, isClosing } =
+        useModal(onCancel);
     const message =
         role === "SPECTATOR"
             ? "You will need to re-enter the lobby code to spectate again."
             : "You will need to create a new lobby.";
-
-    const closeModal = useCallback(() => {
-        if (isClosingRef.current) return;
-
-        isClosingRef.current = true;
-        setIsClosing(true);
-        closeTimeoutRef.current = window.setTimeout(onCancel, 250);
-    }, [onCancel]);
-
-    useEffect(() => {
-        cancelButtonRef.current?.focus();
-        const handleEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") closeModal();
-        };
-        window.addEventListener("keydown", handleEscape);
-
-        return () => {
-            window.removeEventListener("keydown", handleEscape);
-            if (closeTimeoutRef.current !== null) {
-                window.clearTimeout(closeTimeoutRef.current);
-            }
-        };
-    }, [closeModal]);
 
     const confirmLeave = () => {
         onConfirm();
@@ -52,7 +27,9 @@ export function LeaveLobbyModal({
         <div
             className={`fixed inset-0 z-40 grid place-items-center bg-black/10 p-3 backdrop-blur-[1px] ${isClosing ? "modal-backdrop-exit" : "modal-backdrop-enter"}`}
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) closeModal();
+                if (event.target === event.currentTarget) {
+                    closeModal();
+                }
             }}
         >
             <section

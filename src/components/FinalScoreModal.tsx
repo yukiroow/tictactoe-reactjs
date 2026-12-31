@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useModal } from "../hooks/useModal";
 
 type FinalScoreModalProps = {
     scores: { X: number; O: number };
@@ -6,38 +6,17 @@ type FinalScoreModalProps = {
 };
 
 export function FinalScoreModal({ scores, onClose }: FinalScoreModalProps) {
-    const closeButtonRef = useRef<HTMLButtonElement>(null);
-    const closeTimeoutRef = useRef<number | null>(null);
-    const isClosingRef = useRef(false);
-    const [isClosing, setIsClosing] = useState(false);
+    const { close: closeModal, focusRef: closeButtonRef, isClosing } =
+        useModal(onClose);
     const winner = scores.X > scores.O ? "X" : scores.O > scores.X ? "O" : null;
-
-    const closeModal = useCallback(() => {
-        if (isClosingRef.current) return;
-        isClosingRef.current = true;
-        setIsClosing(true);
-        closeTimeoutRef.current = window.setTimeout(onClose, 250);
-    }, [onClose]);
-
-    useEffect(() => {
-        closeButtonRef.current?.focus();
-        const handleEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") closeModal();
-        };
-        window.addEventListener("keydown", handleEscape);
-        return () => {
-            window.removeEventListener("keydown", handleEscape);
-            if (closeTimeoutRef.current !== null) {
-                window.clearTimeout(closeTimeoutRef.current);
-            }
-        };
-    }, [closeModal]);
 
     return (
         <div
             className={`fixed inset-0 z-30 grid place-items-center bg-black/10 p-3 backdrop-blur-[1px] ${isClosing ? "modal-backdrop-exit" : "modal-backdrop-enter"}`}
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget) closeModal();
+                if (event.target === event.currentTarget) {
+                    closeModal();
+                }
             }}
         >
             <section

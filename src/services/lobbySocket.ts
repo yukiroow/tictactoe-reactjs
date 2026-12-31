@@ -73,13 +73,17 @@ export function connectToLobby(
     const connectPromise = new Promise<LobbyConnection>((resolve, reject) => {
         const failInitialConnection = (error: Error) => {
             if (!hasConnected) {
-                if (isDisconnected) return;
+                if (isDisconnected) {
+                    return;
+                }
                 isDisconnected = true;
                 void client.deactivate();
                 reject(error);
                 return;
             }
-            if (isDisconnected || hasReportedDisconnect) return;
+            if (isDisconnected || hasReportedDisconnect) {
+                return;
+            }
             hasReportedDisconnect = true;
             if (onDisconnect) {
                 onDisconnect(new LobbyConnectionError(error.message));
@@ -95,7 +99,9 @@ export function connectToLobby(
                 (message) => {
                     try {
                         const event = parseLobbyEvent(message);
-                        if (event.lobbycode === normalizedLobbyCode) onEvent(event);
+                        if (event.lobbycode === normalizedLobbyCode) {
+                            onEvent(event);
+                        }
                     } catch (error) {
                         onError?.(
                             error instanceof Error
@@ -108,7 +114,9 @@ export function connectToLobby(
 
             resolve({
                 disconnect: async () => {
-                    if (isDisconnected) return;
+                    if (isDisconnected) {
+                        return;
+                    }
                     isDisconnected = true;
                     subscription?.unsubscribe();
                     await client.deactivate();

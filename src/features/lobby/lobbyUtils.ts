@@ -1,4 +1,5 @@
 import type { LobbyEvent, LobbySnapshot } from "../../types/Game";
+import { getWinningLine as findWinningLine } from "../game/gameUtils";
 
 export function getLobbyEventMessage(event: LobbyEvent): string | null {
     if (event.type === "PLAYER_JOINED") {
@@ -6,7 +7,9 @@ export function getLobbyEventMessage(event: LobbyEvent): string | null {
             ? `${event.playerid} joined as a spectator.`
             : "The other player joined the lobby.";
     }
-    if (event.type === "LOBBY_CLOSED") return "The lobby has been closed.";
+    if (event.type === "LOBBY_CLOSED") {
+        return "The lobby has been closed.";
+    }
     return null;
 }
 
@@ -109,24 +112,5 @@ export function updateSnapshotFromEvent(
 }
 
 export function getWinningLine(snapshot: LobbySnapshot): number[] {
-    if (!snapshot.board || !snapshot.winner) return [];
-
-    const lines = [
-        [0, 1, 2],
-        [3, 4, 5],
-        [6, 7, 8],
-        [0, 3, 6],
-        [1, 4, 7],
-        [2, 5, 8],
-        [0, 4, 8],
-        [2, 4, 6],
-    ];
-
-    return (
-        lines.find((line) =>
-            line.every(
-                (location) => snapshot.board?.[location] === snapshot.winner,
-            ),
-        ) ?? []
-    );
+    return findWinningLine(snapshot.board, snapshot.winner);
 }

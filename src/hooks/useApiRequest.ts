@@ -67,7 +67,9 @@ async function readResponseData(
     response: Response,
 ): Promise<{ hasBody: boolean; data: unknown }> {
     const text = await response.text();
-    if (!text) return { hasBody: false, data: undefined };
+    if (!text) {
+        return { hasBody: false, data: undefined };
+    }
 
     try {
         return { hasBody: true, data: JSON.parse(text) as unknown };

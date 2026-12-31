@@ -22,18 +22,15 @@ import {
     updateSnapshotFromEvent,
 } from "./features/lobby/lobbyUtils";
 import { useApi } from "./services/api";
-import {
-    LobbyConnectionError,
-    type LobbyConnection,
-} from "./services/lobbySocket";
+import type { LobbyConnection } from "./services/lobbySocket";
 import type { LobbyEvent, LobbySnapshot, MoveSymbol } from "./types/Game";
 import type { LobbySession } from "./types/Session";
 import type { Screen, Theme } from "./types/Screen";
 import { getSavedTheme } from "./util/themeUtil";
-import { clearLobbySession, getSavedPlayerId } from "./util/sessionStorage";
+import { clearActiveLobbyCode, getSavedPlayerId } from "./util/sessionStorage";
 import { normalizeLobbyCode } from "./util/apiUtil";
 import { normalizeUsername } from "./util/playerUtil";
-import { ApiError, ServerUnavailableError } from "./hooks/useApiRequest";
+import { isServerUnavailable } from "./util/errorUtil";
 import "./styles/background.css";
 import "./styles/lobby.css";
 import "./styles/title.css";
@@ -66,7 +63,7 @@ function App() {
         void connectionRef.current?.disconnect().catch(() => {});
         connectionRef.current = null;
         closingLobbyRef.current = null;
-        clearLobbySession();
+        clearActiveLobbyCode();
         setActiveLobby(null);
         setScreen("menu");
         setIsLeaveLobbyModalOpen(false);
@@ -75,11 +72,6 @@ function App() {
         setIsMovePending(false);
         setToast("The server connection was lost. You were returned to the menu.");
     };
-
-    const isServerUnavailable = (error: unknown): boolean =>
-        error instanceof ServerUnavailableError ||
-        error instanceof LobbyConnectionError ||
-        (error instanceof ApiError && error.status >= 500);
 
     const cancelLeaveLobbyModal = useCallback(() => {
         setIsLeaveLobbyModalOpen(false);
@@ -92,7 +84,9 @@ function App() {
 
     useEffect(() => {
         const handleKeyboard = (event: KeyboardEvent) => {
-            if (isHelpOpen || finalScores || pendingMessage) return;
+            if (isHelpOpen || finalScores || pendingMessage) {
+                return;
+            }
 
             if (screen === "title" && event.key === "Enter") {
                 setScreen("menu");
@@ -130,8 +124,9 @@ function App() {
             void closeLobbySession(event.lobbycode);
         }
         setActiveLobby((current) => {
-            if (!current || current.lobbyCode !== event.lobbycode)
+            if (!current || current.lobbyCode !== event.lobbycode) {
                 return current;
+            }
             return {
                 ...current,
                 snapshot: updateSnapshotFromEvent(current.snapshot, event),
@@ -175,7 +170,9 @@ function App() {
         message: string,
         action: () => Promise<LobbySnapshot>,
     ) => {
-        if (!activeLobby || pendingMessage) return;
+        if (!activeLobby || pendingMessage) {
+            return;
+        }
         const lobbyCode = activeLobby.lobbyCode;
         setPendingMessage(message);
         try {
@@ -196,7 +193,9 @@ function App() {
     };
 
     const readyToPlay = () => {
-        if (!activeLobby) return;
+        if (!activeLobby) {
+            return;
+        }
         void performSnapshotAction("Getting ready...", () =>
             api.readyLobby(activeLobby.lobbyCode, activeLobby.playerid),
         );
@@ -209,7 +208,9 @@ function App() {
 
         const { lobbyCode, playerid, snapshot } = activeLobby;
         const roundId = snapshot.roundid;
-        if (!roundId) return;
+        if (!roundId) {
+            return;
+        }
         setIsMovePending(true);
         try {
             applySnapshot(
@@ -232,14 +233,18 @@ function App() {
     };
 
     const votePlayAgain = () => {
-        if (!activeLobby) return;
+        if (!activeLobby) {
+            return;
+        }
         void performSnapshotAction("Sending rematch vote...", () =>
             api.votePlayAgain(activeLobby.lobbyCode, activeLobby.playerid),
         );
     };
 
     const closeLobbySession = async (lobbyCode: string) => {
-        if (closingLobbyRef.current === lobbyCode) return;
+        if (closingLobbyRef.current === lobbyCode) {
+            return;
+        }
         closingLobbyRef.current = lobbyCode;
         setPendingMessage("Closing lobby...");
 

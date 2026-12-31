@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useModal } from "../hooks/useModal";
 
 type ModalProps = {
     title: string;
@@ -25,33 +25,8 @@ const instructions = [
 ];
 
 export function Modal({ title, onClose }: ModalProps) {
-    const closeButtonRef = useRef<HTMLButtonElement>(null);
-    const closeTimeoutRef = useRef<number | null>(null);
-    const isClosingRef = useRef(false);
-    const [isClosing, setIsClosing] = useState(false);
-
-    const closeModal = useCallback(() => {
-        if (isClosingRef.current) return;
-
-        isClosingRef.current = true;
-        setIsClosing(true);
-        closeTimeoutRef.current = window.setTimeout(onClose, 250);
-    }, [onClose]);
-
-    useEffect(() => {
-        closeButtonRef.current?.focus();
-        const handleEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") closeModal();
-        };
-        window.addEventListener("keydown", handleEscape);
-
-        return () => {
-            window.removeEventListener("keydown", handleEscape);
-            if (closeTimeoutRef.current !== null) {
-                window.clearTimeout(closeTimeoutRef.current);
-            }
-        };
-    }, [closeModal]);
+    const { close: closeModal, focusRef: closeButtonRef, isClosing } =
+        useModal(onClose);
 
     return (
         <div

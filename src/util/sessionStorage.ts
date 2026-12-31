@@ -21,6 +21,6 @@ export function saveLobbySession(lobbyCode: string, playerid: string): void {
     sessionStorage.setItem(PLAYER_ID_KEY, playerid);
 }
 
-export function clearLobbySession(): void {
+export function clearActiveLobbyCode(): void {
     sessionStorage.removeItem(LOBBY_CODE_KEY);
 }

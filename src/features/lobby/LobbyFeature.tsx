@@ -1,6 +1,6 @@
 import { ClickableLobbyCode } from "../../components/ClickableLobbyCode";
 import type { LobbySession } from "../../types/Session";
-import { GameFeature } from "../game/GameFeature";
+import { Game } from "../game/Game";
 import { getWinningLine } from "./lobbyUtils";
 
 type LobbyFeatureProps = {
@@ -45,31 +45,43 @@ export function LobbyFeature({
         player.symbol !== null &&
         snapshot.turn === player.symbol;
     const winningLine = getWinningLine(snapshot);
-    const status =
-        lobby.isClosed || snapshot.state === "CLOSED"
-            ? "The lobby has ended."
-            : snapshot.state === "PLAYING"
-              ? yourTurn
-                  ? "Your turn."
-                  : snapshot.turn
-                    ? `${snapshot.turn}'s turn.`
-                    : "Round complete."
-              : snapshot.state === "ROUND_ENDED"
-                ? snapshot.draw
-                    ? "The round is a draw."
-                    : `${snapshot.winner} wins this round.`
-                : player?.ready
-                  ? "You are ready. Waiting for the other player."
-                  : opponentReady
-                    ? lobby.role === "PLAYER"
-                        ? `${opponentPlayerId ?? "The other player"} is ready. Ready when you are.`
-                        : `${opponentPlayerId ?? "The other player"} is ready. Waiting for the other player.`
-                    : snapshot.players.filter((item) => item.role === "PLAYER")
-                            .length < 2
-                      ? (lobby.lastEvent ?? "Waiting for the other player.")
-                      : lobby.role === "PLAYER"
-                        ? "Both players are here. Ready when you are."
-                        : "Both players are here. Waiting for them to ready up.";
+    let status: string;
+
+    if (lobby.isClosed || snapshot.state === "CLOSED") {
+        status = "The lobby has ended.";
+    } else if (snapshot.state === "PLAYING") {
+        if (yourTurn) {
+            status = "Your turn.";
+        } else if (snapshot.turn) {
+            status = `${snapshot.turn}'s turn.`;
+        } else {
+            status = "Round complete.";
+        }
+    } else if (snapshot.state === "ROUND_ENDED") {
+        status = snapshot.draw
+            ? "The round is a draw."
+            : `${snapshot.winner} wins this round.`;
+    } else if (player?.ready) {
+        status = "You are ready. Waiting for the other player.";
+    } else if (opponentReady) {
+        const opponent = opponentPlayerId ?? "The other player";
+        status =
+            lobby.role === "PLAYER"
+                ? `${opponent} is ready. Ready when you are.`
+                : `${opponent} is ready. Waiting for the other player.`;
+    } else {
+        const playerCount = snapshot.players.filter(
+            (item) => item.role === "PLAYER",
+        ).length;
+
+        if (playerCount < 2) {
+            status = lobby.lastEvent ?? "Waiting for the other player.";
+        } else if (lobby.role === "PLAYER") {
+            status = "Both players are here. Ready when you are.";
+        } else {
+            status = "Both players are here. Waiting for them to ready up.";
+        }
+    }
 
     return (
         <>
@@ -95,7 +107,7 @@ export function LobbyFeature({
             </div>
             {snapshot.state !== "CLOSED" && (
                 <>
-                    <GameFeature
+                    <Game
                         disabled={Boolean(pendingMessage) || isMovePending}
                         lobby={lobby}
                         onMove={onMove}

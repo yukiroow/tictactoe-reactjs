@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { LobbyCodeInput } from "../../components/LobbyCodeInput";
 import type { EntryMode } from "../../types/entryTypes";
 
@@ -22,7 +22,7 @@ export function LobbyEntryForm({
     onReturn,
 }: LobbyEntryFormProps) {
     const isJoining = mode === "joinLobby";
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         onSubmit(mode);
     };

@@ -19,7 +19,7 @@ export function TitleScreen() {
             </div>
             <div className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-6 px-8 sm:px-16">
                 <div
-                    className="title-logo w-full max-w-[40rem]"
+                    className="title-logo w-full max-w-160"
                     role="img"
                     aria-label="Tic Tac Toe"
                 />

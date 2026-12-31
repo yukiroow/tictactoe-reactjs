@@ -27,7 +27,9 @@ export function ClickableLobbyCode({
     onCopyError,
 }: ClickableLobbyCodeProps) {
     const handleCopy = async () => {
-        if (await copyText(code)) onCopied();
+        if (await copyText(code)) {
+            onCopied();
+        }
         else onCopyError();
     };
 

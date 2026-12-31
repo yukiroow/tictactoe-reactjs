@@ -6,7 +6,7 @@ import type {
 import { connectToLobby } from "../../services/lobbySocket";
 import type { LobbySession } from "../../types/Session";
 import {
-    clearLobbySession,
+    clearActiveLobbyCode,
     getSavedLobbyCode,
     getSavedPlayerId,
     saveLobbySession,
@@ -25,6 +25,62 @@ type EnterLobbySessionOptions = {
     handlers: LobbySocketHandlers;
 };
 
+async function cleanPreviousLobby(
+    api: ApiService,
+    mode: EntryMode,
+    targetLobbyCode: string,
+): Promise<void> {
+    const previousLobbyCode = getSavedLobbyCode();
+    const previousPlayerId = getSavedPlayerId();
+    const isRejoiningSavedLobby =
+        mode === "joinLobby" && previousLobbyCode === targetLobbyCode;
+
+    if (!previousLobbyCode || !previousPlayerId || isRejoiningSavedLobby) {
+        return;
+    }
+
+    try {
+        await api.leaveLobby(previousLobbyCode, previousPlayerId);
+    } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 404) {
+            throw error;
+        }
+    }
+    clearActiveLobbyCode();
+}
+
+async function createLobbySession(
+    api: ApiService,
+    playerid: string,
+    handlers: LobbySocketHandlers,
+): Promise<{
+    lobbyCode: string;
+    joinedLobby: JoinLobbyResponse;
+    connection: LobbyConnection;
+}> {
+    const createdLobby = await api.createLobby(playerid);
+    const lobbyCode = normalizeLobbyCode(createdLobby.lobbycode);
+    const connection = await connectToLobby(lobbyCode, playerid, handlers);
+
+    return { lobbyCode, joinedLobby: createdLobby, connection };
+}
+
+async function joinLobbySession(
+    api: ApiService,
+    playerid: string,
+    lobbyCode: string,
+    handlers: LobbySocketHandlers,
+): Promise<{
+    lobbyCode: string;
+    joinedLobby: JoinLobbyResponse;
+    connection: LobbyConnection;
+}> {
+    const joinedLobby = await api.joinLobby(lobbyCode, playerid);
+    const connection = await connectToLobby(lobbyCode, playerid, handlers);
+
+    return { lobbyCode, joinedLobby, connection };
+}
+
 export async function enterLobbySession({
     mode,
     playerid,
@@ -40,36 +96,33 @@ export async function enterLobbySession({
     let connection: LobbyConnection | null = null;
 
     try {
-        const previousLobbyCode = getSavedLobbyCode();
-        const previousPlayerId = getSavedPlayerId();
         let targetLobbyCode = normalizeLobbyCode(lobbyCode);
-        const isRejoiningSavedLobby =
-            mode === "joinLobby" &&
-            previousLobbyCode === targetLobbyCode;
-        if (previousLobbyCode && previousPlayerId && !isRejoiningSavedLobby) {
-            try {
-                await api.leaveLobby(previousLobbyCode, previousPlayerId);
-            } catch (error) {
-                if (!(error instanceof ApiError) || error.status !== 404)
-                    throw error;
-            }
-            clearLobbySession();
-        }
+        await cleanPreviousLobby(api, mode, targetLobbyCode);
 
         await api.createPlayer(playerid);
         savePlayerId(playerid);
 
         let joinedLobby: JoinLobbyResponse;
         if (mode === "createLobby") {
-            const createdLobby = await api.createLobby(playerid);
-            targetLobbyCode = normalizeLobbyCode(createdLobby.lobbycode);
+            const createdLobby = await createLobbySession(
+                api,
+                playerid,
+                handlers,
+            );
+            targetLobbyCode = createdLobby.lobbyCode;
             createdLobbyCode = targetLobbyCode;
-            connection = await connectToLobby(targetLobbyCode, playerid, handlers);
-            joinedLobby = createdLobby;
+            connection = createdLobby.connection;
+            joinedLobby = createdLobby.joinedLobby;
         } else {
-            joinedLobby = await api.joinLobby(targetLobbyCode, playerid);
+            const joined = await joinLobbySession(
+                api,
+                playerid,
+                targetLobbyCode,
+                handlers,
+            );
+            joinedLobby = joined.joinedLobby;
             joinedLobbyCode = targetLobbyCode;
-            connection = await connectToLobby(targetLobbyCode, playerid, handlers);
+            connection = joined.connection;
         }
         const session: LobbySession = {
             lobbyCode: targetLobbyCode,
@@ -102,11 +155,13 @@ export async function leaveLobbySession(
     } catch (error) {
         const lobbyAlreadyClosed =
             error instanceof ApiError && error.status === 404;
-        if (!lobby.isClosed && !lobbyAlreadyClosed) throw error;
+        if (!lobby.isClosed && !lobbyAlreadyClosed) {
+            throw error;
+        }
     }
 
     await connection?.disconnect();
-    clearLobbySession();
+    clearActiveLobbyCode();
 }
 
 export async function closeLobbySession(
@@ -115,7 +170,11 @@ export async function closeLobbySession(
     playerid: string | null,
     connection: LobbyConnection | null,
 ): Promise<void> {
-    if (playerid) await api.leaveLobby(lobbyCode, playerid).catch(() => {});
+    if (playerid) {
+        await api.leaveLobby(lobbyCode, playerid).catch(() => {});
+    }
     await connection?.disconnect().catch(() => {});
-    if (getSavedLobbyCode() === lobbyCode) clearLobbySession();
+    if (getSavedLobbyCode() === lobbyCode) {
+        clearActiveLobbyCode();
+    }
 }

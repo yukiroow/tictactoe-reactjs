@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { GameBoard } from "./GameBoard";
-import type { Board, Move, MoveSymbol } from "../types/Game";
+import type { Board, Move } from "../types/Game";
+import { getRoundResult } from "../features/game/gameUtils";
 import "../styles/history.css";
 
 type ReplayBoardProps = {
@@ -8,41 +9,15 @@ type ReplayBoardProps = {
     onMoveChange: (index: number | null) => void;
 };
 
-const winningLines = [
-    [0, 1, 2],
-    [3, 4, 5],
-    [6, 7, 8],
-    [0, 3, 6],
-    [1, 4, 7],
-    [2, 5, 8],
-    [0, 4, 8],
-    [2, 4, 6],
-];
-
-function getResult(board: Board) {
-    const winningLine = winningLines.find((line) =>
-        line.every(
-            (location) =>
-                board[location] !== null && board[location] === board[line[0]],
-        ),
-    );
-
-    if (winningLine) {
-        return { winner: board[winningLine[0]] as MoveSymbol, winningLine };
-    }
-    if (board.every((mark) => mark !== null)) {
-        return { winner: null, winningLine: [] };
-    }
-    return null;
-}
-
 export function ReplayBoard({ moves, onMoveChange }: ReplayBoardProps) {
     const [currentMove, setCurrentMove] = useState(0);
     const [isPlayingRequested, setIsPlayingRequested] = useState(true);
     const isPlaying = isPlayingRequested && currentMove < moves.length;
 
     useEffect(() => {
-        if (!isPlaying) return;
+        if (!isPlaying) {
+            return;
+        }
 
         const timer = window.setTimeout(() => {
             const nextMove = currentMove + 1;
@@ -61,7 +36,7 @@ export function ReplayBoard({ moves, onMoveChange }: ReplayBoardProps) {
         });
         return nextBoard;
     }, [currentMove, moves]);
-    const result = getResult(board);
+    const result = getRoundResult(board);
 
     const play = () => {
         if (currentMove >= moves.length) {

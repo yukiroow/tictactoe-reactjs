@@ -3,7 +3,7 @@ import { Scoreboard } from "../../components/Scoreboard";
 import type { LobbySession } from "../../types/Session";
 import type { MoveSymbol } from "../../types/Game";
 
-type GameFeatureProps = {
+type GameProps = {
     lobby: LobbySession;
     yourSymbol: MoveSymbol | null;
     scores: { X: number; O: number };
@@ -16,7 +16,7 @@ type GameFeatureProps = {
     onPlayAgain: () => void;
 };
 
-export function GameFeature({
+export function Game({
     lobby,
     yourSymbol,
     scores,
@@ -27,7 +27,7 @@ export function GameFeature({
     playerVotedToPlayAgain,
     onMove,
     onPlayAgain,
-}: GameFeatureProps) {
+}: GameProps) {
     const isPlayer = lobby.role === "PLAYER";
     const snapshot = lobby.snapshot;
     const player = snapshot.players.find(
