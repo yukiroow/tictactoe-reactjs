@@ -52,11 +52,13 @@ function parseLobbyEvent(message: IMessage): LobbyEvent {
 
 export function connectToLobby(
     lobbyCode: string,
+    playerid: string,
     { onEvent, onError, onDisconnect }: LobbySocketHandlers,
 ): Promise<LobbyConnection> {
     const normalizedLobbyCode = normalizeLobbyCode(lobbyCode);
     const client = new Client({
         webSocketFactory: () => new WebSocket(BROKER_URL),
+        connectHeaders: { playerid },
         reconnectDelay: 3000,
         connectionTimeout: 10000,
         heartbeatIncoming: 10000,

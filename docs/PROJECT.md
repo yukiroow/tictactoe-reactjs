@@ -61,7 +61,7 @@ npm run preview
 
 1. A user enters a username. The client normalizes/validates it and calls `POST /game/player`.
 2. Create flow calls `POST /game/lobby`. The response already includes the creator's role, slot, and lobby snapshot. The creator subscribes and installs that response without calling join.
-3. Join flow subscribes to the normalized lobby topic and calls `POST /game/lobby/{lobbycode}/join`. The server assigns the second player slot to the first new participant and spectator roles to later participants.
+3. Join flow calls `POST /game/lobby/{lobbycode}/join`, then connects and subscribes using the normalized lobby code and player ID. The server assigns the second player slot to the first new participant and spectator roles to later participants. A creator or existing member cannot join a second time.
 4. Players use REST to ready, submit moves, and vote for a rematch. The backend validates game rules and returns a full snapshot; STOMP broadcasts changes to subscribers.
 5. A completed round can be replayed from saved move history. History uses paginated REST endpoints.
 6. Leave requires confirmation. If an API transport/server error or STOMP disconnect is detected during a lobby, the client clears its local lobby session and returns to the menu.
@@ -88,7 +88,7 @@ REST base URL is `VITE_API_URL`; the base includes `/api/v1`. The routes used by
 
 The history endpoints accept `page` and `limit`. The API response shape is `{ list, msg, page, total }`. Backend move history is ordered by ascending `datesave`; the client uses the returned sequence for replay.
 
-The STOMP URL is `VITE_WS_URL`. After connecting, subscribe to `/topic/lobbies/{UPPERCASE_LOBBY_CODE}`. The client sends no game commands over STOMP. Event types currently modeled by the client are `PLAYER_JOINED`, `PLAYER_READY`, `ROUND_STARTED`, `MOVE_RECORDED`, `ROUND_ENDED`, `PLAY_AGAIN_VOTE`, and `LOBBY_CLOSED`.
+The STOMP URL is `VITE_WS_URL`. The client sends its `playerid` in the STOMP CONNECT headers and subscribes to `/topic/lobbies/{UPPERCASE_LOBBY_CODE}`. The server validates membership before accepting the subscription. The client sends no game commands over STOMP. Event types currently modeled by the client are `PLAYER_JOINED`, `PLAYER_READY`, `ROUND_STARTED`, `MOVE_RECORDED`, `ROUND_ENDED`, `PLAY_AGAIN_VOTE`, and `LOBBY_CLOSED`.
 
 ### Client models
 

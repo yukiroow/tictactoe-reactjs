@@ -36,12 +36,17 @@ export async function enterLobbySession({
     connection: LobbyConnection;
 }> {
     let createdLobbyCode: string | null = null;
+    let joinedLobbyCode: string | null = null;
     let connection: LobbyConnection | null = null;
 
     try {
         const previousLobbyCode = getSavedLobbyCode();
         const previousPlayerId = getSavedPlayerId();
-        if (previousLobbyCode && previousPlayerId) {
+        let targetLobbyCode = normalizeLobbyCode(lobbyCode);
+        const isRejoiningSavedLobby =
+            mode === "joinLobby" &&
+            previousLobbyCode === targetLobbyCode;
+        if (previousLobbyCode && previousPlayerId && !isRejoiningSavedLobby) {
             try {
                 await api.leaveLobby(previousLobbyCode, previousPlayerId);
             } catch (error) {
@@ -54,17 +59,17 @@ export async function enterLobbySession({
         await api.createPlayer(playerid);
         savePlayerId(playerid);
 
-        let targetLobbyCode = normalizeLobbyCode(lobbyCode);
         let joinedLobby: JoinLobbyResponse;
         if (mode === "createLobby") {
             const createdLobby = await api.createLobby(playerid);
             targetLobbyCode = normalizeLobbyCode(createdLobby.lobbycode);
             createdLobbyCode = targetLobbyCode;
-            connection = await connectToLobby(targetLobbyCode, handlers);
+            connection = await connectToLobby(targetLobbyCode, playerid, handlers);
             joinedLobby = createdLobby;
         } else {
-            connection = await connectToLobby(targetLobbyCode, handlers);
             joinedLobby = await api.joinLobby(targetLobbyCode, playerid);
+            joinedLobbyCode = targetLobbyCode;
+            connection = await connectToLobby(targetLobbyCode, playerid, handlers);
         }
         const session: LobbySession = {
             lobbyCode: targetLobbyCode,
@@ -80,6 +85,8 @@ export async function enterLobbySession({
         await connection?.disconnect().catch(() => {});
         if (createdLobbyCode) {
             await api.leaveLobby(createdLobbyCode, playerid).catch(() => {});
+        } else if (joinedLobbyCode) {
+            await api.leaveLobby(joinedLobbyCode, playerid).catch(() => {});
         }
         throw error;
     }
