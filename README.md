@@ -1,6 +1,6 @@
-# Tic Tac Toe React Client
+# XOxO React Client
 
-A browser client for the multiplayer Tic Tac Toe system. It uses React, TypeScript, and Vite for the UI, REST for player and game actions, and STOMP over WebSocket for live lobby updates. Project architecture and API specifics are documented in [`docs/PROJECT.md`](docs/PROJECT.md).
+A browser client for the multiplayer Tic Tac Toe game. It uses React, TypeScript, and Vite for the UI, REST for player and game actions, and STOMP over WebSocket for live lobby updates. Project architecture and API specifics are documented in [`docs/PROJECT.md`](docs/PROJECT.md).
 
 ## Requirements
 
