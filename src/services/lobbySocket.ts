@@ -30,6 +30,13 @@ export type LobbyConnection = {
     disconnect: () => Promise<void>;
 };
 
+type ConnectionState =
+    | "connecting"
+    | "connected"
+    | "reporting-disconnect"
+    | "disconnecting"
+    | "disconnected";
+
 function parseLobbyEvent(message: IMessage): LobbyEvent {
     const payload: unknown = JSON.parse(message.body);
 
@@ -66,34 +73,37 @@ export function connectToLobby(
     });
 
     let subscription: StompSubscription | null = null;
-    let hasConnected = false;
-    let isDisconnected = false;
-    let hasReportedDisconnect = false;
+    let connectionState: ConnectionState = "connecting";
 
     const connectPromise = new Promise<LobbyConnection>((resolve, reject) => {
         const failInitialConnection = (error: Error) => {
-            if (!hasConnected) {
-                if (isDisconnected) {
-                    return;
-                }
-                isDisconnected = true;
+            if (connectionState === "connecting") {
+                connectionState = "disconnected";
                 void client.deactivate();
                 reject(error);
                 return;
             }
-            if (isDisconnected || hasReportedDisconnect) {
+            if (connectionState !== "connected") {
                 return;
             }
-            hasReportedDisconnect = true;
+            connectionState = "reporting-disconnect";
             if (onDisconnect) {
                 onDisconnect(new LobbyConnectionError(error.message));
             } else {
+                connectionState = "disconnected";
                 void client.deactivate();
             }
         };
 
         client.onConnect = () => {
-            hasConnected = true;
+            if (
+                connectionState === "reporting-disconnect" ||
+                connectionState === "disconnecting" ||
+                connectionState === "disconnected"
+            ) {
+                return;
+            }
+            connectionState = "connected";
             subscription = client.subscribe(
                 `/topic/lobbies/${encodeURIComponent(normalizedLobbyCode)}`,
                 (message) => {
@@ -114,12 +124,19 @@ export function connectToLobby(
 
             resolve({
                 disconnect: async () => {
-                    if (isDisconnected) {
+                    if (
+                        connectionState === "disconnecting" ||
+                        connectionState === "disconnected"
+                    ) {
                         return;
                     }
-                    isDisconnected = true;
+                    connectionState = "disconnecting";
                     subscription?.unsubscribe();
-                    await client.deactivate();
+                    try {
+                        await client.deactivate();
+                    } finally {
+                        connectionState = "disconnected";
+                    }
                 },
             });
         };
@@ -141,7 +158,10 @@ export function connectToLobby(
         };
 
         client.onWebSocketClose = () => {
-            if (hasConnected && !isDisconnected && !hasReportedDisconnect) {
+            if (
+                connectionState === "connecting" ||
+                connectionState === "connected"
+            ) {
                 failInitialConnection(
                     new LobbyConnectionError(
                         "The lobby updates connection was interrupted.",
@@ -151,7 +171,10 @@ export function connectToLobby(
         };
 
         client.onHeartbeatLost = () => {
-            if (!isDisconnected && !hasReportedDisconnect) {
+            if (
+                connectionState === "connecting" ||
+                connectionState === "connected"
+            ) {
                 failInitialConnection(
                     new LobbyConnectionError(
                         "The lobby updates connection was interrupted.",
